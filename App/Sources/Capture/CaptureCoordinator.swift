@@ -1815,6 +1815,11 @@ final class CaptureCoordinator {
         case .default:
             let shouldAutoUpload = settings.cloudShareAutoUploadEnabled && shareCoordinator != nil
             let savedFileURL = applyDefaultPostCaptureActions(outputResult, entryID: entryID)
+            if lastCaptureCopiedToClipboard, !settings.screenshotShowPreview {
+                // No card will carry this capture into the pile, so the pile
+                // on the clipboard starts over from it alone.
+                CaptureCardStack.shared.captureDidCopy(joiningPile: false)
+            }
             if settings.screenshotShowPreview {
                 showQuickAccess(
                     for: outputResult,
