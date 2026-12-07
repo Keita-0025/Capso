@@ -27,6 +27,14 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     var isDeletingCapture: Bool { false }
     /// Called with the public URL string when a cloud upload succeeds.
     var onUploadSucceeded: ((String) -> Void)?
+    /// Gives the screenshot as a file, for the clipboard and pile drags.
+    var captureFileURLProvider: (() -> URL?)?
+    var captureFileURL: URL? { captureFileURLProvider?() }
+    /// Set when the screenshot was copied as it was taken.
+    var joinsClipboard = false
+    /// Copies the screenshot again the way it was copied as it was taken.
+    var copyAloneHandler: (() -> Bool)?
+    func copyAlone() -> Bool { copyAloneHandler?() ?? false }
 
     private var autoDismissTimer: Timer?
     private var alphaValueBeforeDrag: CGFloat?
@@ -150,6 +158,14 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     private static func targetLanguageDisplay(settings: AppSettings) -> String? {
         let target = settings.translationTargetLanguage
         return Locale.current.localizedString(forIdentifier: target) ?? target
+    }
+
+    func beginPileDrag() {
+        hideDuringExternalDrag()
+    }
+
+    func endPileDrag(dropped: Bool) {
+        finishExternalDrag(dropped: dropped)
     }
 
     private func hideDuringExternalDrag() {

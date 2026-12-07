@@ -14,6 +14,22 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
 
     private var autoDismissTimer: Timer?
     private var isClosing = false
+    private let fileURL: () -> URL?
+    private var alphaBeforePileDrag: CGFloat?
+    /// The copy made for the clipboard, standing in while the recording
+    /// is still being saved.
+    var copiedFileURL: URL?
+    var captureFileURL: URL? { fileURL() ?? copiedFileURL }
+    /// Set when the recording was copied as it was taken, before its card
+    /// was shown.
+    var joinsClipboard = false
+    /// A recording is copied as its file.
+    func copyAlone() -> Bool {
+        guard let url = captureFileURL else { return false }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        return pasteboard.writeObjects([url as NSURL])
+    }
     private let settings: AppSettings
     let stackScreen: NSScreen
 
@@ -26,6 +42,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     ) {
         self.state = state
         self.settings = settings
+        self.fileURL = dragFileURL
 
         // Same size as a screenshot card.
         let windowWidth: CGFloat = 288
@@ -134,6 +151,27 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         } else {
             setFrame(newFrame, display: true)
         }
+    }
+
+    func beginPileDrag() {
+        guard !isClosing, alphaBeforePileDrag == nil else { return }
+        autoDismissTimer?.invalidate()
+        autoDismissTimer = nil
+        alphaBeforePileDrag = alphaValue
+        alphaValue = 0
+        ignoresMouseEvents = true
+    }
+
+    func endPileDrag(dropped: Bool) {
+        guard let alpha = alphaBeforePileDrag else { return }
+        alphaBeforePileDrag = nil
+        if dropped, settings.quickAccessCloseAfterDrag {
+            onClose?()
+            return
+        }
+        alphaValue = alpha
+        ignoresMouseEvents = false
+        scheduleAutoDismiss()
     }
 
     func restartAutoDismissIfRunning() {
