@@ -35,6 +35,9 @@ protocol StackedCaptureCard: NSWindow {
     /// Brings the card back after a pile drag, or closes it when the pile
     /// was dropped somewhere.
     func endPileDrag(dropped: Bool)
+    /// The pile was locked or unlocked: a locked card waits for no
+    /// auto-close, and an unlocked one starts its full wait over.
+    func lockChanged()
 }
 
 /// One pile for screenshot and recording cards alike: the newest sits on
@@ -46,6 +49,20 @@ final class CaptureCardStack {
 
     /// Oldest first; the oldest sits at the bottom of its screen's pile.
     private var cards: [any StackedCaptureCard] = []
+
+    /// True while the pile is locked: no card closes by itself or after
+    /// being dropped somewhere, though a deleted card still goes and a new
+    /// capture still pushes the oldest out. It lets go once the last card
+    /// has gone, so the next capture starts unlocked.
+    private(set) var isLocked = false
+
+    /// Locks the pile, or unlocks it. Nothing happens with no card showing.
+    func toggleLock() {
+        guard !cards.isEmpty else { return }
+        isLocked.toggle()
+        for tray in trays.values { tray.setLocked(isLocked) }
+        for card in cards { card.lockChanged() }
+    }
 
     /// Puts `card` on top of the pile. The card itself is placed without
     /// animation, ready for its own entrance.
@@ -66,6 +83,15 @@ final class CaptureCardStack {
         clipboardPile.removeAll { $0 == ObjectIdentifier(card) }
         guard cards.contains(where: { $0 === card }) else { return }
         cards.removeAll { $0 === card }
+        if cards.isEmpty {
+            // A card can be closed to make way for the next one (a new
+            // recording replaces the last): the lock holds unless the pile
+            // is still empty a moment later.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.cards.isEmpty else { return }
+                self.isLocked = false
+            }
+        }
         restack()
         // The frame lets go of the card's place as the pile closes up.
         updateTray(on: card.stackScreen, duration: 0.25, timing: CAMediaTimingFunction(name: .easeOut))
@@ -370,6 +396,7 @@ final class CaptureCardStack {
         let tray = trays[id] ?? CardTray(screen: screen)
         if trays[id] == nil, trayHideCount > 0 { tray.hide() }
         trays[id] = tray
+        tray.setLocked(isLocked)
         tray.set(union, photos: photos, origins: origins, duration: duration, timing: timing)
     }
 
