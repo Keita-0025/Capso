@@ -84,6 +84,10 @@ final class PileDragImage {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        // The slide inside the screen's edge from `gather()` would keep the
+        // pile on its way there and leave the pointer behind: the pointer
+        // leads from its first move on.
+        container.removeAnimation(forKey: "position")
         container.position = keptOnScreen(local(screenPoint))
         CATransaction.commit()
     }
