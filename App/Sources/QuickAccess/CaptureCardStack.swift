@@ -57,6 +57,8 @@ final class CaptureCardStack {
     /// Oldest first; the oldest sits at the bottom of its screen's pile.
     private var cards: [any StackedCaptureCard] = []
     private var clipboardBatch: (pasteboard: NSPasteboard, changeCount: Int, content: [String])?
+    /// Watches for ⌘V while the clipboard holds the pile's captures.
+    private let pasteKeys = QuickAccessPasteCompletionObserver()
 
     /// True while the pile is locked: no card closes by itself or after
     /// being dropped somewhere, though a deleted card still goes and a new
@@ -93,6 +95,7 @@ final class CaptureCardStack {
         guard cards.contains(where: { $0 === card }) else { return }
         cards.removeAll { $0 === card }
         if cards.isEmpty {
+            pasteKeys.stop()
             // A card can be closed to make way for the next one (a new
             // recording replaces the last): the lock holds unless the pile
             // is still empty a moment later.
@@ -149,11 +152,55 @@ final class CaptureCardStack {
         for card in cards where card.clipboardItem?.pasteboard.name == pasteboard.name {
             card.clipboardItem = nil
         }
-        clipboardBatch = nil
+        clearClipboardBatch()
     }
 
-    private func noteClipboardWritten(_ pasteboard: NSPasteboard) {
-        clipboardBatch = (pasteboard, pasteboard.changeCount, Self.content(of: pasteboard))
+    private func clearClipboardBatch() {
+        clipboardBatch = nil
+        pasteKeys.stop()
+    }
+
+    /// Remembers what was just copied. While it stays on the clipboard, ⌘V
+    /// in any other app counts as a paste of every card copied with it:
+    /// those cards close and stay in History.
+    private func noteClipboardWritten(_ pasteboard: NSPasteboard, cards copied: [any StackedCaptureCard]) {
+        let count = pasteboard.changeCount
+        clipboardBatch = (pasteboard, count, Self.content(of: pasteboard))
+        guard pasteboard.name == NSPasteboard.general.name else { return }
+        let copiedIDs = Set(copied.map { ObjectIdentifier($0) })
+        let watching = pasteKeys.start { [weak self] in
+            guard let self, self.isCurrentBatch(count, on: pasteboard), Self.pasteGoesToAnotherApp() else { return }
+            // The key reaches the other app after this returns; give it a
+            // moment to read the clipboard before the cards close.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteSettleDelay) { [weak self] in
+                guard let self, self.isCurrentBatch(count, on: pasteboard) else { return }
+                for card in self.cards where copiedIDs.contains(ObjectIdentifier(card)) {
+                    self.confirmPaste(of: card, from: pasteboard)
+                }
+            }
+        }
+        // Seeing ⌘V in other apps needs Accessibility. Ask once per launch;
+        // the next copy after it is granted starts watching.
+        if !watching, !askedForAccessibility, !AXIsProcessTrusted() {
+            askedForAccessibility = true
+            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
+        }
+    }
+
+    private var askedForAccessibility = false
+
+    static let pasteSettleDelay: TimeInterval = 0.5
+
+    private func isCurrentBatch(_ count: Int, on pasteboard: NSPasteboard) -> Bool {
+        clipboardBatch?.changeCount == count && ownsClipboard(pasteboard)
+    }
+
+    /// ⌘V in Capso's own windows (the annotation editor, say) is not a paste
+    /// of the cards somewhere else.
+    private static func pasteGoesToAnotherApp() -> Bool {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return false }
+        return front.processIdentifier != ProcessInfo.processInfo.processIdentifier
     }
 
     /// Removes a capture when it is explicitly deleted or pushed into History.
@@ -165,7 +212,7 @@ final class CaptureCardStack {
             publishClipboard(pasteboard, newestItemAlreadyCopied: false)
         } else {
             pasteboard.clearContents()
-            clipboardBatch = nil
+            clearClipboardBatch()
         }
     }
 
@@ -191,7 +238,7 @@ final class CaptureCardStack {
     /// Both screenshots and recordings use the stack's order. In a mixed
     /// paste, every capture must be a file so Chromium receives every item.
     func publishClipboard(_ pasteboard: NSPasteboard, newestItemAlreadyCopied: Bool = true) {
-        clipboardBatch = nil
+        clearClipboardBatch()
         let items = cards.compactMap { card in
             card.clipboardItem.flatMap { item in
                 item.pasteboard.name == pasteboard.name ? (card, item) : nil
@@ -206,7 +253,7 @@ final class CaptureCardStack {
             }
             if files.count > 1, files.last?.0 === newestCard,
                writeFiles(files.map { $0.2 }, to: pasteboard) {
-                noteClipboardWritten(pasteboard)
+                noteClipboardWritten(pasteboard, cards: files.map { $0.0 })
                 for (card, item, file) in files {
                     watchPaste(of: card, item: item, file: file, matchRecordingName: true)
                 }
@@ -217,13 +264,13 @@ final class CaptureCardStack {
         // A lone screenshot retains the user's image clipboard format.
         if let copyImage = newest.copyImage {
             guard (items.count == 1 && newestItemAlreadyCopied) || copyImage() else { return }
-            noteClipboardWritten(pasteboard)
             let pastedFile = pasteboard.pasteboardItems?.first?.string(forType: .fileURL)
                 .flatMap(URL.init(string:))
+            noteClipboardWritten(pasteboard, cards: [newestCard])
             watchPaste(of: newestCard, item: newest, file: pastedFile)
         } else if let file = try? newest.fileURL() {
             guard (items.count == 1 && newestItemAlreadyCopied) || writeFiles([file], to: pasteboard) else { return }
-            noteClipboardWritten(pasteboard)
+            noteClipboardWritten(pasteboard, cards: [newestCard])
             watchPaste(of: newestCard, item: newest, file: file)
         }
     }
@@ -253,9 +300,15 @@ final class CaptureCardStack {
                 return item.shouldCloseAfterPaste() &&
                     card.clipboardItem?.pasteboard.name == item.pasteboard.name && self.contains(card) &&
                     Self.matchesClipboard(item.pasteboard, changeCount: batch.changeCount, content: batch.content)
-            }), let self, !self.isLocked else { return }
-            item.onConfirmedPaste()
+            }), let self, let card else { return }
+            self.confirmPaste(of: card, from: item.pasteboard)
         }
+    }
+
+    private func confirmPaste(of card: any StackedCaptureCard, from pasteboard: NSPasteboard) {
+        guard !isLocked, contains(card), let item = card.clipboardItem,
+              item.pasteboard.name == pasteboard.name, item.shouldCloseAfterPaste() else { return }
+        item.onConfirmedPaste()
     }
 
     // MARK: - Dragging the whole pile
