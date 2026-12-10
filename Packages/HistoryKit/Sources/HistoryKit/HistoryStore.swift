@@ -367,9 +367,12 @@ public final class HistoryStore: Sendable {
         }
     }
 
-    public func deleteAllCollections() throws {
+    public func deleteEmptyCollections(createdBefore cutoff: Date) throws {
         try dbQueue.write { db in
-            _ = try HistoryCollection.deleteAll(db)
+            _ = try HistoryCollection
+                .filter(Column("createdAt") < cutoff)
+                .filter(sql: "id NOT IN (SELECT collectionID FROM \(HistoryCollectionItem.databaseTableName))")
+                .deleteAll(db)
         }
     }
 

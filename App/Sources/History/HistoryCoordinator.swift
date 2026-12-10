@@ -42,8 +42,9 @@ final class HistoryCoordinator {
     /// Cloud sharing coordinator — set by AppDelegate after creation.
     /// Non-nil only when cloud sharing is configured.
     var shareCoordinator: ShareCoordinator?
-    /// Opens a recording from history in the video editor.
-    var onEditRecording: ((HistoryRecordingSource) -> Void)?
+    /// Opens a recording from history in the video editor, then calls the
+    /// second argument once that editor's window closes.
+    var onEditRecording: ((HistoryRecordingSource, @escaping @MainActor () -> Void) -> Void)?
 
     private var historyWindow: HistoryWindow?
     private var annotationWindow: AnnotationEditorWindow?
@@ -56,6 +57,9 @@ final class HistoryCoordinator {
     /// were deleted before the write finished.
     private var insertsInFlight: [UUID: Task<Void, Never>] = [:]
     private var deleteWhenInserted: Set<UUID> = []
+    /// The capture each open editor or running save still needs, under a
+    /// token per holder. The daily wipe leaves these for the next day.
+    private var captureHolds: [UUID: UUID] = [:]
     private var pdfImportTask: Task<Void, Never>?
 
     init(settings: AppSettings, store: HistoryStore? = nil) {
@@ -934,16 +938,27 @@ final class HistoryCoordinator {
         }
     }
 
-    func clearAll() {
-        guard let store else { return }
+    /// Deletes every capture from before `cutoff` except those an editor or a
+    /// save still needs. Returns false when the store failed to delete something.
+    private func clearAll(before cutoff: Date) -> Bool {
+        guard let store else { return true }
+        var cleared = true
         do {
-            try HistoryCleanup.clearAll(store: store)
-            textIndex.clear()
-            clearDragFileCaches()
-            loadEntries()
+            try HistoryCleanup.clearAll(store: store, before: cutoff, keeping: Set(captureHolds.values))
         } catch {
             print("Failed to clear history: \(error)")
+            cleared = false
         }
+        textIndex.clear()
+        clearDragFileCaches()
+        loadEntries()
+        return cleared
+    }
+
+    private func holdCapture(_ id: UUID) -> UUID {
+        let token = UUID()
+        captureHolds[token] = id
+        return token
     }
 
     func fullImageURL(for entry: HistoryEntry) -> URL? {
@@ -1060,8 +1075,10 @@ final class HistoryCoordinator {
 
     func editEntry(_ entry: HistoryEntry) {
         if !isScreenshot(entry) {
-            if let videoURL = fullImageURL(for: entry) {
-                onEditRecording?(HistoryRecordingSource(entry: entry, videoURL: videoURL))
+            guard let onEditRecording, let videoURL = fullImageURL(for: entry) else { return }
+            let hold = holdCapture(entry.id)
+            onEditRecording(HistoryRecordingSource(entry: entry, videoURL: videoURL)) { [weak self] in
+                self?.captureHolds[hold] = nil
             }
             return
         }
@@ -1072,6 +1089,7 @@ final class HistoryCoordinator {
 
         annotationWindow?.close()
         annotationWindow = nil
+        let hold = holdCapture(entry.id)
         let window = AnnotationEditorWindow(
             image: image,
             anchorScreen: screen,
@@ -1081,7 +1099,10 @@ final class HistoryCoordinator {
             screenshotOutput: settings.screenshotOutputOptions,
             screenshotFilenameTemplate: settings.screenshotFilenameTemplate,
             onSave: { [weak self] rendered in
-                self?.replaceImage(for: entry, with: rendered)
+                guard self?.replaceImage(for: entry, with: rendered) == true else {
+                    NSSound.beep()
+                    return false
+                }
                 self?.annotationWindow = nil
                 return true
             },
@@ -1101,51 +1122,60 @@ final class HistoryCoordinator {
             },
             onClose: { [weak self] in
                 self?.annotationWindow = nil
+                self?.captureHolds[hold] = nil
             }
         )
         annotationWindow = window
         window.show()
     }
 
-    private func replaceImage(for entry: HistoryEntry, with image: CGImage) {
+    /// Writes an edit over a capture in history. Returns false, writing
+    /// nothing, when the capture is no longer there.
+    func replaceImage(for entry: HistoryEntry, with image: CGImage) -> Bool {
         guard isScreenshot(entry),
               let store,
               let fullURL = fullImageURL(for: entry),
-              let thumbnailURL = thumbnailURL(for: entry) else { return }
+              let thumbnailURL = thumbnailURL(for: entry) else { return false }
 
-        Task.detached(priority: .utility) {
-            guard let pngData = ImageUtilities.pngData(from: image) else { return }
-            do {
-                try pngData.write(to: fullURL, options: [.atomic])
-                if let thumbnailData = ThumbnailGenerator.generateThumbnail(from: image) {
-                    try thumbnailData.write(to: thumbnailURL, options: [.atomic])
-                }
+        let hold = holdCapture(entry.id)
+        Task {
+            let saved = await Task.detached(priority: .utility) { () -> Bool in
+                guard let pngData = ImageUtilities.pngData(from: image) else { return false }
+                do {
+                    try pngData.write(to: fullURL, options: [.atomic])
+                    if let thumbnailData = ThumbnailGenerator.generateThumbnail(from: image) {
+                        try thumbnailData.write(to: thumbnailURL, options: [.atomic])
+                    }
 
-                let updated = HistoryEntry(
-                    id: entry.id,
-                    createdAt: entry.createdAt,
-                    captureMode: entry.captureMode,
-                    imageWidth: image.width,
-                    imageHeight: image.height,
-                    sourceAppName: entry.sourceAppName,
-                    sourceAppBundleID: entry.sourceAppBundleID,
-                    sourceWindowTitle: entry.sourceWindowTitle,
-                    thumbnailFileName: entry.thumbnailFileName,
-                    fullImageFileName: entry.fullImageFileName,
-                    annotationFileName: entry.annotationFileName,
-                    fileSize: Int64(pngData.count),
-                    // The edited bitmap no longer matches any existing uploaded object.
-                    cloudURL: nil
-                )
-                try store.update(updated)
-                await MainActor.run {
-                    self.clearDragFileCache(for: entry)
-                    self.loadEntries()
+                    let updated = HistoryEntry(
+                        id: entry.id,
+                        createdAt: entry.createdAt,
+                        captureMode: entry.captureMode,
+                        imageWidth: image.width,
+                        imageHeight: image.height,
+                        sourceAppName: entry.sourceAppName,
+                        sourceAppBundleID: entry.sourceAppBundleID,
+                        sourceWindowTitle: entry.sourceWindowTitle,
+                        thumbnailFileName: entry.thumbnailFileName,
+                        fullImageFileName: entry.fullImageFileName,
+                        annotationFileName: entry.annotationFileName,
+                        fileSize: Int64(pngData.count),
+                        // The edited bitmap no longer matches any existing uploaded object.
+                        cloudURL: nil
+                    )
+                    try store.update(updated)
+                    return true
+                } catch {
+                    return false
                 }
-            } catch {
-                return
+            }.value
+            captureHolds[hold] = nil
+            if saved {
+                clearDragFileCache(for: entry)
+                loadEntries()
             }
         }
+        return true
     }
 
     private func isScreenshot(_ entry: HistoryEntry) -> Bool {
@@ -1507,8 +1537,10 @@ final class HistoryCoordinator {
 
     func wipeIfDue(now: Date = Date()) {
         if let lastWipe = settings.historyLastDailyWipe {
-            if HistoryDailyWipe.isDue(lastWipe: lastWipe, now: now) {
-                clearAll()
+            // A wipe that failed stays due, so the next launch or wake tries
+            // again on what was there at 4:00.
+            if HistoryDailyWipe.isDue(lastWipe: lastWipe, now: now),
+               clearAll(before: HistoryDailyWipe.lastBoundary(atOrBefore: now)) {
                 settings.historyLastDailyWipe = now
             }
         } else {

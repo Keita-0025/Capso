@@ -64,8 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureCoordinator!.shareCoordinator = shareCoordinator
         historyCoordinator!.shareCoordinator = shareCoordinator
         recordingCoordinator!.historyCoordinator = historyCoordinator
-        historyCoordinator!.onEditRecording = { [weak recordingCoordinator] source in
-            recordingCoordinator?.openEditor(for: source)
+        historyCoordinator!.onEditRecording = { [weak recordingCoordinator] source, onWillClose in
+            recordingCoordinator?.openEditor(for: source, onWillClose: onWillClose)
         }
         recordingCoordinator!.desktopIconsCover = desktopIconsCover
         recordingCoordinator!.recoverInterruptedRecording()

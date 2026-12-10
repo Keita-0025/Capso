@@ -48,15 +48,25 @@ public enum HistoryCleanup {
         return expired.count
     }
 
-    /// Delete all history entries, collections, and their files.
-    public static func clearAll(store: HistoryStore) throws {
-        try store.deleteAllCollections()
-        let all = try store.fetchAllIncludingCollectionPages()
+    /// Delete every history entry created before `cutoff`, except `kept`,
+    /// with its files, then every collection from before `cutoff` left empty.
+    /// An entry that fails to delete doesn't stop the rest; the first failure
+    /// is thrown at the end.
+    public static func clearAll(store: HistoryStore, before cutoff: Date, keeping kept: Set<UUID>) throws {
         let fm = FileManager.default
-        for entry in all {
-            try store.delete(id: entry.id)
+        var firstError: Error?
+        for entry in try store.fetchAllIncludingCollectionPages()
+        where entry.createdAt < cutoff && !kept.contains(entry.id) {
+            do {
+                try store.delete(id: entry.id)
+            } catch {
+                firstError = firstError ?? error
+                continue
+            }
             let entryDir = store.entriesDirectory.appendingPathComponent(entry.id.uuidString, isDirectory: true)
             try? fm.removeItem(at: entryDir)
         }
+        try store.deleteEmptyCollections(createdBefore: cutoff)
+        if let firstError { throw firstError }
     }
 }
