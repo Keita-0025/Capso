@@ -1037,19 +1037,12 @@ final class RecordingCoordinator {
         }
     }
 
-    private func showRecordingCopyFailureAlert(
-        format: RecordingKit.RecordingFormat,
-        previewAvailable: Bool
-    ) {
+    private func showRecordingCopyFailureAlert(format: RecordingKit.RecordingFormat) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Couldn't copy recording")
         let kind = format == .gif ? String(localized: "GIF") : String(localized: "video")
-        if previewAvailable {
-            alert.informativeText = String(localized: "Copying the \(kind) to the clipboard failed. The recording is still available in the preview — close this dialog and try Copy again, or use Save.")
-        } else {
-            alert.informativeText = String(localized: "Copying the \(kind) to the clipboard failed. Try Copy from History, or export it again from the editor.")
-        }
+        alert.informativeText = String(localized: "Copying the \(kind) to the clipboard failed. Try Copy from History, or export it again from the editor.")
         alert.addButton(withTitle: String(localized: "OK"))
         alert.runModal()
     }
@@ -1134,6 +1127,7 @@ final class RecordingCoordinator {
                     CaptureTrash.signalFailure()
                     return
                 }
+                self?.automaticClipboardCopyTasks[tempURL]?.cancel()
                 window?.close()
                 self?.historyCoordinator?.deleteCapture(id: entryID)
             }
@@ -1151,16 +1145,14 @@ final class RecordingCoordinator {
     ) {
         guard settings.recordingAutoCopy else { return }
 
-        let requiresPreview = preview != nil
+        // The copy lands even when the card has closed by then; only
+        // deleting the capture cancels it.
         let copyTask = Task(priority: .utility) { [weak self, weak preview] in
             guard let self else { return AutomaticClipboardCopyResult(copied: false, fileURL: nil) }
             let copied = await copyRecordingToClipboard(
                 url,
                 format: format,
                 deleteSourceOnSuccess: false,
-                shouldCopy: { [weak preview] in
-                    !requiresPreview || preview.map { CaptureCardStack.shared.contains($0) } == true
-                },
                 didCopy: { [weak self, weak preview] fileURL in
                     guard let self, let preview, CaptureCardStack.shared.contains(preview) else { return }
                     preview.clipboardItem = CaptureCardClipboardItem(
@@ -1179,15 +1171,10 @@ final class RecordingCoordinator {
         }
         automaticClipboardCopyTasks[url] = copyTask
 
-        Task { [weak self, weak preview] in
+        Task { [weak self] in
             let result = await copyTask.value
-            guard let self else { return }
-            guard !result.copied,
-                  !requiresPreview || preview.map({ CaptureCardStack.shared.contains($0) }) == true else { return }
-            showRecordingCopyFailureAlert(
-                format: format,
-                previewAvailable: CaptureCardStack.shared.hasRecordingPreview
-            )
+            guard let self, !result.copied, !copyTask.isCancelled else { return }
+            showRecordingCopyFailureAlert(format: format)
         }
     }
 
@@ -1224,7 +1211,6 @@ final class RecordingCoordinator {
         _ tempURL: URL,
         format: RecordingKit.RecordingFormat,
         deleteSourceOnSuccess: Bool = true,
-        shouldCopy: () -> Bool = { true },
         didCopy: ((URL) -> Void)? = nil,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async -> Bool {
@@ -1257,7 +1243,7 @@ final class RecordingCoordinator {
             return false
         }
 
-        guard shouldCopy() else {
+        guard !Task.isCancelled else {
             try? FileManager.default.removeItem(at: clipboardURL)
             return false
         }

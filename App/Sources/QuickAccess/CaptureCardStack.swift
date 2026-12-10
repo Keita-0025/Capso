@@ -66,10 +66,6 @@ final class CaptureCardStack {
         cards.contains { $0 === card }
     }
 
-    var hasRecordingPreview: Bool {
-        cards.contains { $0 is RecordingPreviewWindow }
-    }
-
     var clipboardFileURLs: Set<URL> {
         Set(cards.compactMap { card in
             guard let item = card.clipboardItem, item.copyImage == nil else { return nil }
