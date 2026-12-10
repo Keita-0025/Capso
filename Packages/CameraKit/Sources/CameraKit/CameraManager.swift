@@ -57,13 +57,17 @@ public final class CameraManager {
 
     public init() {}
 
-    public func refreshDevices() {
-        let discoverySession = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera, .external],
-            mediaType: .video,
-            position: .unspecified
-        )
-        availableDevices = discoverySession.devices.map { CameraDevice(from: $0) }
+    public func refreshDevices() async {
+        let devices = await Task.detached(priority: .utility) {
+            let discoverySession = AVCaptureDevice.DiscoverySession(
+                deviceTypes: [.builtInWideAngleCamera, .external],
+                mediaType: .video,
+                position: .unspecified
+            )
+            return discoverySession.devices.map { CameraDevice(from: $0) }
+        }.value
+
+        availableDevices = devices
         if selectedDeviceID == nil {
             selectedDeviceID = availableDevices.first?.id
         }
