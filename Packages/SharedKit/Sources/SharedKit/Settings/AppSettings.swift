@@ -1038,6 +1038,12 @@ public final class AppSettings: @unchecked Sendable {
         set { defaults.set(newValue, forKey: "historyRetention") }
     }
 
+    /// When history was last wiped by the daily 4:00 clear, or nil before the first one.
+    public var historyLastDailyWipe: Date? {
+        get { defaults.object(forKey: "historyLastDailyWipe") as? Date }
+        set { defaults.set(newValue, forKey: "historyLastDailyWipe") }
+    }
+
     // MARK: OCR
     public var ocrKeepLineBreaks: Bool {
         get { defaults.object(forKey: "ocrKeepLineBreaks") as? Bool ?? true }

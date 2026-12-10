@@ -895,17 +895,10 @@ final class HistoryCoordinator {
         }
     }
 
-    /// The captures `scope` covers, whatever tab is showing.
-    func entryIDs(in scope: HistoryClearScope) -> Set<UUID> {
+    /// Every capture in history, whatever tab is showing.
+    func allEntryIDs() -> Set<UUID> {
         guard let store else { return [] }
-        let entries = (try? store.fetchAll(filter: .all)) ?? []
-        switch scope {
-        case .all:
-            return Set(entries.map(\.id))
-        case .beforeToday:
-            let startOfToday = Calendar.current.startOfDay(for: Date())
-            return Set(entries.filter { $0.createdAt < startOfToday }.map(\.id))
-        }
+        return Set(((try? store.fetchAll(filter: .all)) ?? []).map(\.id))
     }
 
     /// Deletes exactly these captures. Clearing takes its list when the
@@ -1488,6 +1481,48 @@ final class HistoryCoordinator {
         } catch {
             print("History cleanup failed: \(error)")
         }
+    }
+
+    // MARK: - Daily Wipe
+
+    private var dailyWipeTimer: Timer?
+    private var wakeObserver: NSObjectProtocol?
+
+    /// Wipes the whole history every day at 4:00. A 4:00 missed while the app
+    /// was quit or the Mac was asleep is caught up on launch and on wake.
+    func startDailyWipe() {
+        wipeIfDue()
+        if wakeObserver == nil {
+            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.wipeIfDue() }
+            }
+        }
+    }
+
+    func wipeIfDue(now: Date = Date()) {
+        if let lastWipe = settings.historyLastDailyWipe {
+            if HistoryDailyWipe.isDue(lastWipe: lastWipe, now: now) {
+                clearAll()
+                settings.historyLastDailyWipe = now
+            }
+        } else {
+            // First run with the daily wipe: start counting from now
+            // rather than wiping at once.
+            settings.historyLastDailyWipe = now
+        }
+        scheduleNextDailyWipe(after: now)
+    }
+
+    private func scheduleNextDailyWipe(after now: Date) {
+        dailyWipeTimer?.invalidate()
+        let fireDate = HistoryDailyWipe.nextBoundary(after: now)
+        let timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.wipeIfDue() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dailyWipeTimer = timer
     }
 
     func entryCount(for filter: HistoryFilter) -> Int {

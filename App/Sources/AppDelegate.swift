@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         performPendingImageFileOpen()
         performPendingPDFFileOpen()
         historyCoordinator?.runCleanup()
+        historyCoordinator?.startDailyWipe()
 
         NotificationCenter.default.addObserver(
             forName: .openScreenshotSettings,

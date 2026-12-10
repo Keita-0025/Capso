@@ -100,8 +100,8 @@ struct HistoryView: View {
         }
         .onAppear {
             toolbar.onClear = clearWithUndo
-            toolbar.canClear = { scope in
-                clearingIDs.isEmpty && !coordinator.entryIDs(in: scope).isEmpty
+            toolbar.canClear = {
+                clearingIDs.isEmpty && !coordinator.allEntryIDs().isEmpty
             }
         }
         .onChange(of: coordinator.currentFilter) { _, _ in
@@ -224,9 +224,9 @@ struct HistoryView: View {
 
     // MARK: - Clear
 
-    private func clearWithUndo(_ scope: HistoryClearScope) {
+    private func clearWithUndo() {
         guard clearingIDs.isEmpty else { return }
-        let ids = coordinator.entryIDs(in: scope)
+        let ids = coordinator.allEntryIDs()
         guard !ids.isEmpty else { return }
         selection = []
         anchorID = nil
