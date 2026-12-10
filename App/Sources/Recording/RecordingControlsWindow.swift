@@ -5,7 +5,16 @@ import RecordingKit
 
 @MainActor
 final class RecordingControlsWindow: NSPanel {
-    init(recordingFrame: CGRect, screen: NSScreen, recorder: ScreenRecorder, onStop: @escaping () -> Void) {
+    private let onDiscard: () -> Void
+
+    init(
+        recordingFrame: CGRect,
+        screen: NSScreen,
+        recorder: ScreenRecorder,
+        onStop: @escaping () -> Void,
+        onDiscard: @escaping () -> Void
+    ) {
+        self.onDiscard = onDiscard
         let width: CGFloat = 134
         let height: CGFloat = 60
 
@@ -86,7 +95,39 @@ final class RecordingControlsWindow: NSPanel {
         return material
     }
 
-    func show() { makeKeyAndOrderFront(nil) }
+    /// Esc throws the recording away only while this bar has the keyboard,
+    /// and the bar holds it only from the hand-off in `show()` until it first
+    /// loses it. A click or drag on the bar, or another Capso window closing,
+    /// never gives it the keyboard, so Esc elsewhere stays theirs.
+    private var holdsKeyboardHandOff = false
+
+    override var canBecomeKey: Bool { holdsKeyboardHandOff }
+
+    /// Takes the keyboard only when Capso already has it, as after its
+    /// recording toolbar; never from the app being recorded.
+    func show() {
+        orderFrontRegardless()
+        guard NSApp.isActive else { return }
+        holdsKeyboardHandOff = true
+        makeKey()
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        holdsKeyboardHandOff = false
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard event.keyCode == 53 else { // Esc
+            super.keyDown(with: event)
+            return
+        }
+        // Only a fresh press: one held since another window closed on it
+        // is not meant for the recording.
+        guard !event.isARepeat else { return }
+        EscapeKeyPressSwallower.shared.swallowRemainder(of: event)
+        onDiscard()
+    }
 }
 
 /// Draws on top without taking clicks, so the buttons below stay usable.
