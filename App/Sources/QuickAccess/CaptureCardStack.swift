@@ -1,6 +1,15 @@
 // App/Sources/QuickAccess/CaptureCardStack.swift
 import AppKit
 
+@MainActor
+struct CaptureCardClipboardItem {
+    let pasteboard: NSPasteboard
+    let fileURL: () throws -> URL
+    var copyImage: (() -> Bool)?
+    let shouldCloseAfterPaste: () -> Bool
+    let onConfirmedPaste: () -> Void
+}
+
 /// A capture card in the corner of the screen: a screenshot or a recording.
 @MainActor
 protocol StackedCaptureCard: NSWindow {
@@ -21,6 +30,8 @@ protocol StackedCaptureCard: NSWindow {
     /// Where the pile last placed the card; `frame` may still be moving
     /// toward it.
     var stackFrame: CGRect { get }
+    var clipboardItem: CaptureCardClipboardItem? { get }
+    func evictFromStack()
 }
 
 /// One pile for screenshot and recording cards alike: the newest sits on
@@ -29,14 +40,21 @@ protocol StackedCaptureCard: NSWindow {
 @MainActor
 final class CaptureCardStack {
     static let shared = CaptureCardStack()
+    private static let capacity = 5
 
     /// Oldest first; the oldest sits at the bottom of its screen's pile.
     private var cards: [any StackedCaptureCard] = []
+    private var clipboardBatch: (pasteboard: NSPasteboard, changeCount: Int)?
+    private var closingConfirmedCard: ObjectIdentifier?
 
     /// Puts `card` on top of the pile. The card itself is placed without
     /// animation, ready for its own entrance.
     func add(_ card: any StackedCaptureCard) {
         cards.removeAll { $0 === card }
+        if cards.count >= Self.capacity, let oldest = cards.first {
+            remove(oldest)
+            oldest.evictFromStack()
+        }
         cards.append(card)
         restack(skipping: card)
         for other in cards where other !== card {
@@ -44,13 +62,90 @@ final class CaptureCardStack {
         }
     }
 
+    func contains(_ card: any StackedCaptureCard) -> Bool {
+        cards.contains { $0 === card }
+    }
+
+    var hasRecordingPreview: Bool {
+        cards.contains { $0 is RecordingPreviewWindow }
+    }
+
+    var clipboardFileURLs: Set<URL> {
+        Set(cards.compactMap { card in
+            guard let item = card.clipboardItem, item.copyImage == nil else { return nil }
+            return try? item.fileURL().standardizedFileURL
+        })
+    }
+
     /// Takes `card` out of the pile and closes the gap it leaves.
     func remove(_ card: any StackedCaptureCard) {
         guard cards.contains(where: { $0 === card }) else { return }
         cards.removeAll { $0 === card }
+        if closingConfirmedCard != ObjectIdentifier(card), let batch = clipboardBatch,
+           card.clipboardItem?.pasteboard.name == batch.pasteboard.name,
+           batch.changeCount == batch.pasteboard.changeCount {
+            publishClipboard(batch.pasteboard, newestItemAlreadyCopied: false)
+        }
         restack()
         // The frame lets go of the card's place as the pile closes up.
         updateTray(on: card.stackScreen, duration: 0.25, timing: CAMediaTimingFunction(name: .easeOut))
+    }
+
+    /// Both screenshots and recordings use the stack's order. In a mixed
+    /// paste, every capture must be a file so Chromium receives every item.
+    func publishClipboard(_ pasteboard: NSPasteboard, newestItemAlreadyCopied: Bool = true) {
+        clipboardBatch = nil
+        let items = cards.compactMap { card in
+            card.clipboardItem.flatMap { item in
+                item.pasteboard.name == pasteboard.name ? (card, item) : nil
+            }
+        }
+        guard let (newestCard, newest) = items.last else { return }
+        if items.count > 1, let files = try? items.map({ try $0.1.fileURL() }),
+           writeFiles(files, to: pasteboard) {
+            clipboardBatch = (pasteboard, pasteboard.changeCount)
+            for ((card, item), file) in zip(items, files) {
+                watchPaste(of: card, item: item, file: file)
+            }
+            return
+        }
+
+        // A lone screenshot retains the user's image clipboard format.
+        if let copyImage = newest.copyImage {
+            guard (items.count == 1 && newestItemAlreadyCopied) || copyImage() else { return }
+            watchPaste(of: newestCard, item: newest)
+        } else if let file = try? newest.fileURL() {
+            guard (items.count == 1 && newestItemAlreadyCopied) || writeFiles([file], to: pasteboard) else { return }
+            watchPaste(of: newestCard, item: newest, file: file)
+        }
+    }
+
+    private func writeFiles(_ files: [URL], to pasteboard: NSPasteboard) -> Bool {
+        pasteboard.clearContents()
+        return pasteboard.writeObjects(files.map { $0 as NSURL })
+    }
+
+    private func watchPaste(
+        of card: any StackedCaptureCard,
+        item: CaptureCardClipboardItem,
+        file: URL? = nil
+    ) {
+        guard item.shouldCloseAfterPaste(),
+              let receipt = QuickAccessPasteReceipt(
+                  pasteboard: item.pasteboard,
+                  recordingURL: item.copyImage == nil ? file : nil,
+                  imageFileURL: item.copyImage != nil ? file : nil
+              ) else { return }
+        Task { [weak self, weak card] in
+            guard await receipt.waitForConfirmation(while: {
+                guard let self, let card else { return false }
+                return item.shouldCloseAfterPaste() && self.cards.contains { $0 === card }
+            }), let self, let card else { return }
+            // Another attachment from the same paste may still be uploading.
+            self.closingConfirmedCard = ObjectIdentifier(card)
+            defer { self.closingConfirmedCard = nil }
+            item.onConfirmedPaste()
+        }
     }
 
     /// Deletes the capture on top of the pile: the newest card on any screen.

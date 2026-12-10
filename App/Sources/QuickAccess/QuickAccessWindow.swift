@@ -23,6 +23,13 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     var onClose: (() -> Void)?
     var onDismissedUnused: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
+    var clipboardItem: CaptureCardClipboardItem?
+    var onEvicted: (() -> Void)?
+
+    func evictFromStack() {
+        onEvicted?()
+        slideOffLeftAndClose()
+    }
     /// A screenshot is deleted at once.
     var isDeletingCapture: Bool { false }
     /// Called with the public URL string when a cloud upload succeeds.

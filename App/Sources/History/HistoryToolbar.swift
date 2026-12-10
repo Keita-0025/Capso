@@ -22,6 +22,7 @@ enum HistoryTab: Int, CaseIterable, Hashable {
 final class HistoryToolbarModel {
     var tab: HistoryTab = .all
     var query = ""
+    @ObservationIgnored var cardFrames: [CGRect] = []
     @ObservationIgnored var onTabChange: ((HistoryTab) -> Void)?
     @ObservationIgnored var onClear: (() -> Void)?
     /// Whether there is anything to clear, so the trash is greyed out when empty.

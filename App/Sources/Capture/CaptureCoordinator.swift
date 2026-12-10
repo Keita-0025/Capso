@@ -27,7 +27,6 @@ final class CaptureCoordinator {
     /// ponytail: only the last one, so at most one extra screenshot is kept in memory.
     private var reopenLastClosedQuickAccess: (() -> Void)?
     /// Maximum previews kept on-screen. Oldest is evicted when exceeded.
-    private let maxQuickAccessStackSize = 5
     private var quickAccessPreviewWindow: QuickAccessPreviewWindow?
     private(set) var annotationWindow: AnnotationEditorWindow?
     private var inlineAnnotationWindow: InlineAnnotationEditorWindow?
@@ -1814,14 +1813,18 @@ final class CaptureCoordinator {
             return  // history already saved above; skip the call below
         case .default:
             let shouldAutoUpload = settings.cloudShareAutoUploadEnabled && shareCoordinator != nil
-            let savedFileURL = applyDefaultPostCaptureActions(outputResult, entryID: entryID)
+            var copiedImage = false
+            let savedFileURL = applyDefaultPostCaptureActions(outputResult, entryID: entryID) {
+                copiedImage = true
+            }
             if settings.screenshotShowPreview {
                 showQuickAccess(
                     for: outputResult,
                     entryID: entryID,
                     autoUpload: shouldAutoUpload,
                     preferredFileURL: savedFileURL,
-                    animationSourceFrame: quickAccessAnimationSourceFrame(for: outputResult)
+                    animationSourceFrame: quickAccessAnimationSourceFrame(for: outputResult),
+                    includeInClipboard: copiedImage
                 )
             } else if shouldAutoUpload, let coord = shareCoordinator {
                 Task {
@@ -1860,18 +1863,9 @@ final class CaptureCoordinator {
         autoUpload: Bool,
         preferredFileURL: URL? = nil,
         pasteboard: NSPasteboard = .general,
-        animationSourceFrame: NSRect? = nil
+        animationSourceFrame: NSRect? = nil,
+        includeInClipboard: Bool = false
     ) -> QuickAccessWindow {
-        // If the stack is full, evict the oldest (the one anchored at the
-        // bottom slot) with a slide-off-left animation. The remaining
-        // previews will slide down one slot as part of the restack below.
-        while quickAccessWindows.count >= maxQuickAccessStackSize {
-            let oldest = quickAccessWindows.removeFirst()
-            CaptureCardStack.shared.remove(oldest)
-            oldest.onDismissedUnused?()
-            oldest.slideOffLeftAndClose()
-        }
-
         let captureScreen = NSScreen.screens.first { $0.displayID == result.displayID }
         let window = QuickAccessWindow(
             result: result,
@@ -1990,9 +1984,38 @@ final class CaptureCoordinator {
             self.dismissQuickAccessWindow(window)
         }
 
+        window.onEvicted = { [weak self, weak window] in
+            guard let self, let window else { return }
+            self.quickAccessWindows.removeAll { $0 === window }
+        }
+
         quickAccessWindows.append(window)
         CaptureCardStack.shared.add(window)
         window.show(from: animationSourceFrame)
+        if includeInClipboard {
+            let clipboardDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("com.lifeisgoodlabs.Capso/QuickAccessClipboardFiles", isDirectory: true)
+            let clipboardFileStore = QuickAccessDragFileStore(directory: clipboardDirectory)
+            window.clipboardItem = CaptureCardClipboardItem(
+                pasteboard: pasteboard,
+                fileURL: { [settings] in
+                    try clipboardFileStore.fileURL(
+                        for: result.image, id: entryID, date: result.timestamp,
+                        sourceAppName: result.appName, sourceWindowTitle: result.windowName,
+                        template: settings.screenshotFilenameTemplate
+                    )
+                },
+                copyImage: { [weak self] in
+                    self?.copyScreenshotToClipboard(result, entryID: entryID, pasteboard: pasteboard) ?? false
+                },
+                shouldCloseAfterPaste: { [settings] in settings.quickAccessCloseAfterDrag },
+                onConfirmedPaste: { [weak self, weak window] in
+                    guard let self, let window else { return }
+                    self.dismissQuickAccessWindow(window)
+                }
+            )
+            CaptureCardStack.shared.publishClipboard(pasteboard)
+        }
         return window
     }
 
@@ -2314,15 +2337,16 @@ final class CaptureCoordinator {
     func applyDefaultPostCaptureActions(
         _ result: CaptureResult,
         entryID: UUID,
-        pasteboard: NSPasteboard = .general
+        pasteboard: NSPasteboard = .general,
+        onCopy: () -> Void = {}
     ) -> URL? {
-        if settings.screenshotAutoCopy,
-           settings.screenshotClipboardContent == .image {
-            copyScreenshotToClipboard(
+        if settings.screenshotAutoCopy, settings.screenshotClipboardContent == .image,
+           copyScreenshotToClipboard(
                 result,
                 entryID: entryID,
                 pasteboard: pasteboard
-            )
+           ) {
+            onCopy()
         }
         let savedFileURL = settings.screenshotAutoSave
             ? saveImageToFile(result)

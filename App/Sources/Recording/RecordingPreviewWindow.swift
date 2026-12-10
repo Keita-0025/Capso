@@ -6,6 +6,11 @@ import SharedKit
 final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     var onClose: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
+    var clipboardItem: CaptureCardClipboardItem?
+
+    func evictFromStack() {
+        close()
+    }
     private(set) var stackFrame: CGRect = .zero
     var isDeletingCapture = false
 
