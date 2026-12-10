@@ -1087,6 +1087,9 @@ final class RecordingCoordinator {
                                       entryID: UUID,
                                       autoSaveTask: Task<URL?, Never>? = nil) {
         let state = RecordingPreviewState()
+        // The app a raw capture was dropped into may read it after the card
+        // is gone, so a dragged capture is only deleted at the next launch.
+        var draggedSource = false
         let window = RecordingPreviewWindow(
             thumbnail: thumbnail, duration: duration,
             state: state, settings: settings,
@@ -1097,7 +1100,9 @@ final class RecordingCoordinator {
                 // GIF only exists after export, so it is not draggable.
                 if let savedURL = state.savedURL { return savedURL }
                 if autoSaveTask != nil, !state.autoSaveFailed { return nil }
-                return format == .video ? tempURL : nil
+                guard format == .video else { return nil }
+                draggedSource = true
+                return tempURL
             }
         )
 
@@ -1130,6 +1135,12 @@ final class RecordingCoordinator {
                 self?.automaticClipboardCopyTasks[tempURL]?.cancel()
                 window?.close()
                 self?.historyCoordinator?.deleteCapture(id: entryID)
+            }
+        }
+        window.onDismissed = { [weak self] in
+            guard !draggedSource else { return }
+            Task { @MainActor [weak self] in
+                await self?.deleteSourceWhenUnused(tempURL, entryID: entryID)
             }
         }
 
@@ -1290,7 +1301,8 @@ final class RecordingCoordinator {
     }
 
     /// Wait for background work that still reads the temp capture (cloud
-    /// upload staging, auto-save export) before the file is deleted.
+    /// upload staging, auto-save export, clipboard export) before the file
+    /// is deleted.
     private func waitForSourceConsumers(_ tempURL: URL) async {
         if let sourceTask = automaticUploadSourceTasks[tempURL] {
             _ = await sourceTask.value
@@ -1298,6 +1310,17 @@ final class RecordingCoordinator {
         if let saveTask = automaticSaveTasks[tempURL] {
             _ = await saveTask.value
         }
+        if let copyTask = automaticClipboardCopyTasks[tempURL] {
+            _ = await copyTask.value
+        }
+    }
+
+    /// Deletes the temp capture of a preview card that is gone, once
+    /// history has its copy and nothing else reads it.
+    func deleteSourceWhenUnused(_ tempURL: URL, entryID: UUID) async {
+        await historyCoordinator?.waitForInsert(id: entryID)
+        await waitForSourceConsumers(tempURL)
+        try? FileManager.default.removeItem(at: tempURL)
     }
 
     // MARK: - UI Helpers

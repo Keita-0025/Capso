@@ -54,7 +54,7 @@ final class HistoryCoordinator {
     private var pendingCloudURLs = PendingHistoryCloudURLTracker()
     /// Captures still being written to history, and those among them that
     /// were deleted before the write finished.
-    private var insertsInFlight: Set<UUID> = []
+    private var insertsInFlight: [UUID: Task<Void, Never>] = [:]
     private var deleteWhenInserted: Set<UUID> = []
     private var pdfImportTask: Task<Void, Never>?
 
@@ -713,11 +713,10 @@ final class HistoryCoordinator {
         guard settings.historyEnabled, let store else { return entryID }
 
         pendingCloudURLs.begin(id: entryID)
-        insertsInFlight.insert(entryID)
         let entryDir = store.entriesDirectory.appendingPathComponent(entryID.uuidString, isDirectory: true)
         let fm = FileManager.default
 
-        Task.detached(priority: .utility) {
+        insertsInFlight[entryID] = Task.detached(priority: .utility) {
             do {
                 try fm.createDirectory(at: entryDir, withIntermediateDirectories: true)
 
@@ -785,11 +784,10 @@ final class HistoryCoordinator {
         guard settings.historyEnabled, let store else { return entryID }
 
         pendingCloudURLs.begin(id: entryID)
-        insertsInFlight.insert(entryID)
         let entryDir = store.entriesDirectory.appendingPathComponent(entryID.uuidString, isDirectory: true)
         let fm = FileManager.default
 
-        Task.detached(priority: .utility) {
+        insertsInFlight[entryID] = Task.detached(priority: .utility) {
             do {
                 try fm.createDirectory(at: entryDir, withIntermediateDirectories: true)
 
@@ -833,9 +831,15 @@ final class HistoryCoordinator {
         return entryID
     }
 
+    /// Returns once the history write for `id` is over, so the file passed
+    /// to `saveRecording` is no longer read.
+    func waitForInsert(id: UUID) async {
+        await insertsInFlight[id]?.value
+    }
+
     private func finishPendingHistoryInsert(id: UUID) {
         _ = pendingCloudURLs.finish(id: id)
-        insertsInFlight.remove(id)
+        insertsInFlight[id] = nil
         if deleteWhenInserted.remove(id) != nil {
             deleteEntries(ids: [id])
         } else {
@@ -845,7 +849,7 @@ final class HistoryCoordinator {
 
     private func cancelPendingHistoryInsert(id: UUID) {
         pendingCloudURLs.cancel(id: id)
-        insertsInFlight.remove(id)
+        insertsInFlight[id] = nil
         if deleteWhenInserted.remove(id) != nil, let store {
             // The write failed part way: drop whatever files it left.
             try? FileManager.default.removeItem(
@@ -923,7 +927,7 @@ final class HistoryCoordinator {
     /// Deletes one capture, even one whose history write is still running:
     /// then it is deleted as soon as the write finishes.
     func deleteCapture(id: UUID) {
-        if insertsInFlight.contains(id) {
+        if insertsInFlight[id] != nil {
             deleteWhenInserted.insert(id)
         } else {
             deleteEntries(ids: [id])
