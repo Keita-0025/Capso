@@ -1020,8 +1020,19 @@ final class RecordingCoordinator {
         }
     }
 
+    /// Runs at launch: exports the recording an earlier run was cut off in,
+    /// and deletes the other raw captures that run left behind. Another
+    /// running copy of Capso shares the temporary folder and the in-progress
+    /// marker, so while one runs, nothing is touched.
     func recoverInterruptedRecording() {
-        guard let url = InterruptedRecording.take() else { return }
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let runningCopies = NSRunningApplication.runningApplications(
+            withBundleIdentifier: Bundle.main.bundleIdentifier ?? ""
+        )
+        guard runningCopies.allSatisfy({ $0.processIdentifier == pid }) else { return }
+        let interrupted = InterruptedRecording.take()
+        RecordingTempFile.removeLeftovers(in: ScreenRecorder.recordingDirectory, keeping: interrupted)
+        guard let url = interrupted else { return }
         Task {
             let duration = (try? await AVURLAsset(url: url).load(.duration).seconds) ?? 0
             guard duration > 0 else {
