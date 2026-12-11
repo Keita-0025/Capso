@@ -91,7 +91,6 @@ final class CaptureOverlayView: NSView {
     var frozenBackground: CGImage?
 
     // Overlay appearance
-    private let overlayColor = NSColor.black.withAlphaComponent(0.3)
     private let selectionBorderColor = NSColor.white
     // Use a neutral gray glass tint instead of pure white so the selected
     // region still reads against bright backgrounds while remaining soft on
@@ -366,7 +365,10 @@ final class CaptureOverlayView: NSView {
         if isDragging {
             let selectionRect = self.selectionRect
 
-            drawDimmedBackdrop(clearing: selectionRect, in: context)
+            context.saveGState()
+            context.setFillColor(selectionFillColor.cgColor)
+            context.fill(selectionRect)
+            context.restoreGState()
 
             // Inner edge to help the fill read on bright backgrounds.
             context.saveGState()
@@ -403,7 +405,10 @@ final class CaptureOverlayView: NSView {
                         height: CGFloat(fixedSize.height)
                     )
 
-                    drawDimmedBackdrop(clearing: fixedRect, in: context)
+                    context.saveGState()
+                    context.setFillColor(selectionFillColor.cgColor)
+                    context.fill(fixedRect)
+                    context.restoreGState()
 
                     context.saveGState()
                     context.setStrokeColor(selectionInnerStrokeColor.cgColor)
@@ -426,8 +431,7 @@ final class CaptureOverlayView: NSView {
                 // Still draw badge even without a mouse location
                 drawPresetBadge(in: context)
             } else {
-                drawDimmedBackdrop(clearing: nil, in: context)
-                // Hovering a window punches it out of the dim and outlines it,
+                // Hovering a window highlights and outlines it,
                 // using the same visual language as the dedicated Window mode.
                 if hoveredWindowID != nil {
                     context.saveGState()
@@ -445,17 +449,6 @@ final class CaptureOverlayView: NSView {
                 drawPresetBadge(in: context)
             }
         }
-    }
-
-    private func drawDimmedBackdrop(clearing clearRect: CGRect?, in context: CGContext) {
-        context.saveGState()
-        context.setFillColor(NSColor.black.withAlphaComponent(0.38).cgColor)
-        context.fill(bounds)
-        if let clearRect {
-            context.setBlendMode(.clear)
-            context.fill(clearRect)
-        }
-        context.restoreGState()
     }
 
     // MARK: - Preset Badge
@@ -517,13 +510,9 @@ final class CaptureOverlayView: NSView {
     }
 
     private func drawWindowSelectionMode(in context: CGContext) {
-        // Fill entire screen with dim overlay
-        context.setFillColor(overlayColor.cgColor)
-        context.fill(bounds)
-
         let selectedSet = Set(selectedWindowIDs)
 
-        // Keep multi-selected windows punched out and highlighted.
+        // Keep multi-selected windows highlighted.
         for window in availableWindows where selectedSet.contains(window.id) {
             highlightWindow(
                 frame: window.frame,
@@ -571,11 +560,6 @@ final class CaptureOverlayView: NSView {
             cornerHeight: cornerRadius,
             transform: nil
         )
-
-        context.setBlendMode(.clear)
-        context.addPath(roundedPath)
-        context.fillPath()
-        context.setBlendMode(.normal)
 
         context.setStrokeColor(windowBorderColor.cgColor)
         context.setLineWidth(3.0)
@@ -943,14 +927,21 @@ final class CaptureOverlayView: NSView {
         isDragging = false
 
         let rect = selectionRect
+        let isTap = !snapDragExceeded
+            && hypot(rawEnd.x - snapPressPoint.x, rawEnd.y - snapPressPoint.y) <= Self.snapDragThreshold
         // A click (no meaningful drag) on a window snaps the selection to that
-        // window instead of starting a zero-size area capture.
+        // window instead of starting a zero-size area capture. Otherwise a
+        // plain tap dismisses the capture overlay.
         if rect.width <= 5 || rect.height <= 5 {
-            if !snapDragExceeded,
-               let window = snapPressWindow,
-               let snapped = snappedSelectionRect(for: window) {
-                restoreCursorIfNeeded()
-                onSelectionComplete?(snapped)
+            if isTap {
+                if let window = snapPressWindow,
+                   let snapped = snappedSelectionRect(for: window) {
+                    restoreCursorIfNeeded()
+                    onSelectionComplete?(snapped)
+                    needsDisplay = true
+                    return
+                }
+                cancelOverlay()
                 needsDisplay = true
                 return
             }
