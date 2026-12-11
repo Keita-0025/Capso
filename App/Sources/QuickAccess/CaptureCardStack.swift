@@ -60,11 +60,17 @@ final class CaptureCardStack {
     static let rapidDoubleTapInterval: TimeInterval = 0.24
     /// Stagger between cards when multiple cards glide away together.
     static let cascadeDismissStep: TimeInterval = 0.038
+    /// Marker attached to item 0 of Capso's clipboard publications. Clipboard
+    /// daemons that clone items to add `org.nspasteboard.TransientType` (or
+    /// temporarily stash and restore the clipboard for voice dictation) preserve
+    /// this token even though `NSPasteboard.changeCount` increments.
+    static let publicationMarkerType = NSPasteboard.PasteboardType("com.awesomemacapps.capso.publication")
 
     /// Oldest first; the oldest sits at the bottom of its screen's pile.
     private var cards: [any StackedCaptureCard] = []
     private struct ClipboardPublication {
         let pasteboard: NSPasteboard
+        let token: String
         let changeCount: Int
         let cardIDs: Set<ObjectIdentifier>
         let isBatch: Bool
@@ -141,7 +147,7 @@ final class CaptureCardStack {
            let publication = activeClipboard,
            publication.isBatch,
            card.clipboardItem?.pasteboard.name == publication.pasteboard.name,
-           publication.changeCount == publication.pasteboard.changeCount {
+           isPublicationCurrent(publication) {
             publishClipboard(publication.pasteboard, newestItemAlreadyCopied: false)
         } else if let publication = activeClipboard,
                   !cards.contains(where: { publication.cardIDs.contains(ObjectIdentifier($0)) }) {
@@ -167,10 +173,12 @@ final class CaptureCardStack {
             updatePasteKeyMonitor()
             return
         }
+        let token = UUID().uuidString
         if items.count > 1, let files = try? items.map({ try $0.1.fileURL() }),
-           writeFiles(files, to: pasteboard) {
+           writeFiles(files, to: pasteboard, token: token) {
             activeClipboard = ClipboardPublication(
                 pasteboard: pasteboard,
+                token: token,
                 changeCount: pasteboard.changeCount,
                 cardIDs: Set(items.map { ObjectIdentifier($0.0) }),
                 isBatch: true
@@ -184,24 +192,52 @@ final class CaptureCardStack {
 
         // A lone screenshot retains the user's image clipboard format.
         if let copyImage = newest.copyImage {
-            guard (items.count == 1 && newestItemAlreadyCopied) || copyImage() else {
+            let copied: Bool
+            if items.count == 1 && newestItemAlreadyCopied {
+                if stampPublication(token, on: pasteboard) {
+                    copied = true
+                } else {
+                    // Another process took pasteboard ownership before we stamped;
+                    // re-copy once so our publication marker rides along.
+                    copied = copyImage() && {
+                        _ = stampPublication(token, on: pasteboard)
+                        return true
+                    }()
+                }
+            } else {
+                copied = copyImage()
+                if copied { _ = stampPublication(token, on: pasteboard) }
+            }
+            guard copied else {
                 updatePasteKeyMonitor()
                 return
             }
             activeClipboard = ClipboardPublication(
                 pasteboard: pasteboard,
+                token: token,
                 changeCount: pasteboard.changeCount,
                 cardIDs: [ObjectIdentifier(newestCard)],
                 isBatch: false
             )
             watchPaste(of: newestCard, item: newest)
         } else if let file = try? newest.fileURL() {
-            guard (items.count == 1 && newestItemAlreadyCopied) || writeFiles([file], to: pasteboard) else {
+            let wrote: Bool
+            if items.count == 1 && newestItemAlreadyCopied {
+                if stampPublication(token, on: pasteboard) {
+                    wrote = true
+                } else {
+                    wrote = writeFiles([file], to: pasteboard, token: token)
+                }
+            } else {
+                wrote = writeFiles([file], to: pasteboard, token: token)
+            }
+            guard wrote else {
                 updatePasteKeyMonitor()
                 return
             }
             activeClipboard = ClipboardPublication(
                 pasteboard: pasteboard,
+                token: token,
                 changeCount: pasteboard.changeCount,
                 cardIDs: [ObjectIdentifier(newestCard)],
                 isBatch: false
@@ -211,9 +247,26 @@ final class CaptureCardStack {
         updatePasteKeyMonitor()
     }
 
-    private func writeFiles(_ files: [URL], to pasteboard: NSPasteboard) -> Bool {
+    private func writeFiles(_ files: [URL], to pasteboard: NSPasteboard, token: String) -> Bool {
         pasteboard.clearContents()
-        return pasteboard.writeObjects(files.map { $0 as NSURL })
+        guard pasteboard.writeObjects(files.map { $0 as NSURL }) else { return false }
+        _ = stampPublication(token, on: pasteboard)
+        return true
+    }
+
+    @discardableResult
+    private func stampPublication(_ token: String, on pasteboard: NSPasteboard) -> Bool {
+        guard pasteboard.addTypes([Self.publicationMarkerType], owner: nil) != 0 else {
+            return false
+        }
+        return pasteboard.setString(token, forType: Self.publicationMarkerType)
+    }
+
+    private func isPublicationCurrent(_ publication: ClipboardPublication) -> Bool {
+        if publication.pasteboard.string(forType: Self.publicationMarkerType) == publication.token {
+            return true
+        }
+        return publication.pasteboard.changeCount == publication.changeCount
     }
 
     private func watchPaste(
@@ -242,9 +295,15 @@ final class CaptureCardStack {
         }
     }
 
-    /// True for a plain ⌘V key-down event (ignoring ⇧⌘V clipboard managers and key repeats).
+    /// True for a user-initiated plain ⌘V key-down event (ignoring ⇧⌘V clipboard
+    /// managers, key repeats, and ⌘V injected by voice-dictation utilities).
     static func isPasteShortcut(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, !event.isARepeat else { return false }
+        if let sourcePID = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID),
+           sourcePID != 0,
+           sourcePID != Int64(getpid()) {
+            return false
+        }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         guard modifiers == .command else { return false }
         let chars = event.charactersIgnoringModifiers ?? ""
@@ -272,11 +331,9 @@ final class CaptureCardStack {
     @discardableResult
     func dismissPublishedClipboardCardsIfUnchanged() -> Bool {
         guard !isLocked, pileDrag == nil, let publication = activeClipboard else { return false }
-        guard publication.pasteboard.changeCount == publication.changeCount else {
-            activeClipboard = nil
-            updatePasteKeyMonitor()
-            return false
-        }
+        // Do not wipe `activeClipboard` on mismatch: voice-dictation utilities may
+        // borrow the clipboard briefly and then restore our exact snapshot.
+        guard isPublicationCurrent(publication) else { return false }
         let targets = cards.filter { card in
             publication.cardIDs.contains(ObjectIdentifier(card))
                 && card.clipboardItem?.shouldCloseAfterPaste() == true
@@ -397,6 +454,10 @@ final class CaptureCardStack {
                 }
                 guard type == .keyDown,
                       event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else {
+                    return Unmanaged.passUnretained(event)
+                }
+                let sourcePID = event.getIntegerValueField(.eventSourceUnixProcessID)
+                guard sourcePID == 0 || sourcePID == Int64(getpid()) else {
                     return Unmanaged.passUnretained(event)
                 }
                 let flags = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
