@@ -308,6 +308,39 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         XCTAssertNil(completedRect)
     }
 
+    func testRightClickInAreaModeCancelsOverlayEvenWhenPresetsAreEnabled() throws {
+        let (settings, defaultsSuiteName) = makeSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.capturePresetsEnabled = true
+
+        let view = makeAreaOverlayView(settings: settings)
+        var cancellationCount = 0
+        view.onCancel = { cancellationCount += 1 }
+
+        view.rightMouseDown(with: try makeMouseEvent(.rightMouseDown, at: NSPoint(x: 180, y: 140)))
+
+        XCTAssertEqual(cancellationCount, 1)
+    }
+
+    func testRightClickDuringDragCancelsCurrentSelectionWithoutClosingOverlay() throws {
+        let (settings, defaultsSuiteName) = makeSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.capturePresetsEnabled = true
+
+        let view = makeAreaOverlayView(settings: settings)
+        var cancellationCount = 0
+        view.onCancel = { cancellationCount += 1 }
+
+        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 180, y: 140)))
+        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 300, y: 260)))
+        XCTAssertEqual(view.selectionRect, CGRect(x: 180, y: 140, width: 120, height: 120))
+
+        view.rightMouseDown(with: try makeMouseEvent(.rightMouseDown, at: NSPoint(x: 300, y: 260)))
+
+        XCTAssertEqual(cancellationCount, 0)
+        XCTAssertEqual(view.selectionRect, CGRect(x: 300, y: 260, width: 0, height: 0))
+    }
+
     func testThinDragInAreaModeDoesNotCancelOverlay() throws {
         let (settings, defaultsSuiteName) = makeSettings()
         defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
