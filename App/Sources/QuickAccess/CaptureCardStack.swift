@@ -76,8 +76,8 @@ final class CaptureCardStack {
         let isBatch: Bool
     }
 
-    /// True while the pile is locked: cards do not close by themselves or
-    /// after a successful external drag or paste.
+    /// True while the pile is locked: cards do not close by themselves on
+    /// their auto-close timer, while drag-and-drop and paste still dismiss them.
     private(set) var isLocked = false
     private var activeClipboard: ClipboardPublication?
     private var dismissingConfirmedCards: Set<ObjectIdentifier> = []
@@ -146,6 +146,7 @@ final class CaptureCardStack {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.cards.isEmpty else { return }
                 self.isLocked = false
+                for tray in self.trays.values { tray.setLocked(false) }
             }
         }
         if !dismissingConfirmedCards.contains(cardID),
@@ -291,7 +292,7 @@ final class CaptureCardStack {
             guard await receipt.waitForConfirmation(while: {
                 guard let self, let card else { return false }
                 return item.shouldCloseAfterPaste() && self.cards.contains { $0 === card }
-            }), !Task.isCancelled, let self, let card, !self.isLocked else { return }
+            }), !Task.isCancelled, let self, let card else { return }
             self.pasteWatchTasks.removeValue(forKey: cardID)
             self.enqueueConfirmedReceiptDismissal(cardID: ObjectIdentifier(card))
         }
@@ -308,7 +309,7 @@ final class CaptureCardStack {
             self.pendingReceiptFlushWorkItem = nil
             let ids = self.pendingReceiptCardIDs
             self.pendingReceiptCardIDs.removeAll()
-            guard !self.isLocked, self.pileDrag == nil else { return }
+            guard self.pileDrag == nil else { return }
             let targets = self.cards.filter {
                 ids.contains(ObjectIdentifier($0)) && $0.clipboardItem?.shouldCloseAfterPaste() == true
             }
@@ -357,7 +358,7 @@ final class CaptureCardStack {
 
     @discardableResult
     func dismissPublishedClipboardCardsIfUnchanged() -> Bool {
-        guard !isLocked, pileDrag == nil, let publication = activeClipboard else { return false }
+        guard pileDrag == nil, let publication = activeClipboard else { return false }
         // Do not wipe `activeClipboard` on mismatch: voice-dictation utilities may
         // borrow the clipboard briefly and then restore our exact snapshot.
         guard isPublicationCurrent(publication) else { return false }
@@ -644,8 +645,8 @@ final class CaptureCardStack {
         pileDrag?.image.move(to: screenPoint)
     }
 
-    /// A successful drop gathers and removes unlocked cards. A cancelled
-    /// drag sends the cards back to their original places.
+    /// A successful drop gathers and removes cards when close-after-drag is
+    /// enabled. A cancelled drag sends the cards back to their original places.
     func endPileDrag(dropped: Bool) {
         guard let drag = pileDrag else { return }
         pileDrag = nil

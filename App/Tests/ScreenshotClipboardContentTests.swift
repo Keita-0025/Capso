@@ -533,7 +533,8 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         XCTAssertTrue(CaptureCardStack.shared.contains(window))
     }
 
-    func testPasteShortcutRespectsStackLockState() throws {
+    func testPasteShortcutDismissesLockedCardsAndResetsLockWhenEmpty() async throws {
+        CaptureCardStack.shared.dismissAll()
         let settings = makeSettings()
         settings.quickAccessAutoClose = false
         settings.quickAccessCloseAfterDrag = true
@@ -545,21 +546,37 @@ final class ScreenshotClipboardContentTests: XCTestCase {
             coordinator.closeAllQuickAccess()
         }
 
-        let result = try makeCaptureResult()
-        let id = UUID()
-        XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
-        let window = coordinator.showQuickAccess(
-            for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
-        )
+        var windows: [QuickAccessWindow] = []
+        for _ in 0..<4 {
+            let result = try makeCaptureResult()
+            let id = UUID()
+            XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
+            windows.append(coordinator.showQuickAccess(
+                for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+            ))
+        }
+        let filesBefore = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL]) ?? []
+        defer { filesBefore.forEach { try? FileManager.default.removeItem(at: $0) } }
 
         CaptureCardStack.shared.toggleLock()
+        XCTAssertTrue(CaptureCardStack.shared.isLocked)
+
+        // When close-after-drag is disabled, locked paste follows that setting and keeps cards.
+        settings.quickAccessCloseAfterDrag = false
         let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
         XCTAssertFalse(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
-        XCTAssertTrue(CaptureCardStack.shared.contains(window))
+        XCTAssertTrue(windows.allSatisfy { CaptureCardStack.shared.contains($0) })
+        XCTAssertTrue(CaptureCardStack.shared.isLocked)
 
-        CaptureCardStack.shared.toggleLock()
+        // When close-after-drag is enabled, ⌘V dismisses all 4 locked cards and resets the lock.
+        settings.quickAccessCloseAfterDrag = true
         XCTAssertTrue(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
-        XCTAssertFalse(CaptureCardStack.shared.contains(window))
+        XCTAssertTrue(windows.allSatisfy { !CaptureCardStack.shared.contains($0) })
+
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertFalse(CaptureCardStack.shared.isLocked)
     }
 
     func testIsPasteShortcutMatchesOnlyPlainCommandV() throws {

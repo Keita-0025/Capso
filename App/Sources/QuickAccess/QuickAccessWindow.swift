@@ -234,7 +234,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     private func finishExternalDrag(dropped: Bool) {
         guard !isClosing else { return }
-        if dropped && settings.quickAccessCloseAfterDrag && !CaptureCardStack.shared.isLocked {
+        if dropped && settings.quickAccessCloseAfterDrag {
             onClose?()
         } else {
             showAfterExternalDrag()

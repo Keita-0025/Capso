@@ -616,6 +616,115 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertFalse(tray.isLightningActiveForTesting)
     }
 
+    func testLockedPileClosesDroppedCardsOneByOneWhilePausingAutoCloseForRemainingCards() async throws {
+        CaptureCardStack.shared.dismissAll()
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = true
+        settings.quickAccessAutoCloseInterval = 1
+        settings.quickAccessCloseAfterDrag = true
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            if CaptureCardStack.shared.isLocked {
+                CaptureCardStack.shared.toggleLock()
+            }
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let first = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let second = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.5)
+
+        CaptureCardStack.shared.toggleLock()
+        XCTAssertTrue(CaptureCardStack.shared.isLocked)
+
+        let firstDrag = try XCTUnwrap(dragSourceView(in: first))
+        let firstURL = firstDrag.fileURLProvider()
+        defer { if let firstURL { try? FileManager.default.removeItem(at: firstURL) } }
+        firstDrag.onDragStarted()
+        firstDrag.onDragEnded(true)
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(first))
+        XCTAssertTrue(CaptureCardStack.shared.contains(second))
+        XCTAssertTrue(CaptureCardStack.shared.isLocked)
+
+        // Remaining card stays locked against auto-close timeout.
+        settleRunLoop(for: 1.2)
+        XCTAssertTrue(CaptureCardStack.shared.contains(second))
+        XCTAssertTrue(second.isVisible)
+
+        let secondDrag = try XCTUnwrap(dragSourceView(in: second))
+        let secondURL = secondDrag.fileURLProvider()
+        defer { if let secondURL { try? FileManager.default.removeItem(at: secondURL) } }
+        secondDrag.onDragStarted()
+        secondDrag.onDragEnded(true)
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(second))
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertFalse(CaptureCardStack.shared.isLocked)
+    }
+
+    func testLockedPileDropClosesScreenshotAndRecordingCardsAndResetsLock() async throws {
+        CaptureCardStack.shared.dismissAll()
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = true
+        let coordinator = CaptureCoordinator(settings: settings)
+        let recordingWindow = RecordingPreviewWindow(
+            thumbnail: nil,
+            duration: "0:01",
+            state: RecordingPreviewState(),
+            settings: settings
+        )
+        recordingWindow.onClose = { [weak recordingWindow] in recordingWindow?.close() }
+        defer {
+            if CaptureCardStack.shared.isLocked {
+                CaptureCardStack.shared.toggleLock()
+            }
+            coordinator.closeAllQuickAccess()
+            recordingWindow.close()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let screenshotCard = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        CaptureCardStack.shared.add(recordingWindow)
+        recordingWindow.show()
+        settleRunLoop(for: 0.5)
+
+        CaptureCardStack.shared.toggleLock()
+        XCTAssertTrue(CaptureCardStack.shared.isLocked)
+
+        screenshotCard.beginPileDrag()
+        recordingWindow.beginPileDrag()
+        screenshotCard.endPileDrag(dropped: true)
+        recordingWindow.endPileDrag(dropped: true)
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(screenshotCard))
+        XCTAssertFalse(CaptureCardStack.shared.contains(recordingWindow))
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertFalse(CaptureCardStack.shared.isLocked)
+    }
+
     private func makeWindow(
         autoClose: Bool,
         interval: Int = 5,
