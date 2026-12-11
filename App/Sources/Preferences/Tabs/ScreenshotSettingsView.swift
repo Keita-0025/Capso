@@ -16,6 +16,17 @@ struct ScreenshotSettingsView: View {
             Text("Screenshots")
                 .font(.system(size: 20, weight: .bold))
 
+            SettingGroup(title: "Appearance") {
+                SettingCard {
+                    CaptureGlowThemePicker(
+                        title: "Capture Light Color",
+                        subtitle: "Color of the selection frame, cursor glow, and capture flash",
+                        previewKind: .screenshot,
+                        selection: $viewModel.screenshotGlowTheme
+                    )
+                }
+            }
+
             SettingGroup(title: "After Capture") {
                 SettingCard {
                     SettingRow(label: "Show Preview", sublabel: "Display thumbnail with quick actions") {

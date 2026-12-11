@@ -67,6 +67,7 @@ final class CardTray {
     private let bolts = [CAShapeLayer(), CAShapeLayer()]
     private var crackleTimer: Timer?
     private var lockedAt: CFTimeInterval = 0
+    nonisolated(unsafe) private var themeObserver: Any?
 
     private static let restOpacity: Float = 0.85
     private static let restWidth: CGFloat = 2
@@ -133,21 +134,16 @@ final class CardTray {
         scale = screen.backingScaleFactor
 
         // Subtle luminous veil inside the frame while hovering to drag all.
-        backdrop.fillColor = NSColor.white.withAlphaComponent(0.08).cgColor
         backdrop.strokeColor = nil
         backdrop.opacity = 0
         backdrop.contentsScale = scale
         root.addSublayer(backdrop)
 
-        // A dark pass under the light keeps it readable over white.
-        shade.strokeColor = NSColor.black.withAlphaComponent(0.4).cgColor
+        // A contrast pass under the light keeps it readable over any wallpaper.
         shade.lineWidth = Self.restWidth + 1.5
-        shade.shadowColor = NSColor.black.cgColor
         shade.shadowOpacity = 0.5
         shade.shadowRadius = 3
-        line.strokeColor = NSColor.white.cgColor
         line.lineWidth = Self.restWidth
-        line.shadowColor = NSColor.white.cgColor
         line.shadowOpacity = 1
         line.shadowRadius = Self.restBloom
         for layer in [shade, line] {
@@ -159,14 +155,10 @@ final class CardTray {
         }
 
         // Seamless orbiting streak around the outer frame while hovered.
-        hoverOrbiterShade.strokeColor = NSColor.black.withAlphaComponent(0.35).cgColor
         hoverOrbiterShade.lineWidth = 5.5
-        hoverOrbiterShade.shadowColor = NSColor.black.cgColor
         hoverOrbiterShade.shadowOpacity = 0.5
         hoverOrbiterShade.shadowRadius = 4
-        hoverOrbiterLine.strokeColor = NSColor.white.cgColor
         hoverOrbiterLine.lineWidth = 3.5
-        hoverOrbiterLine.shadowColor = NSColor.white.cgColor
         hoverOrbiterLine.shadowOpacity = 1
         hoverOrbiterLine.shadowRadius = 14
         for layer in [hoverOrbiterShade, hoverOrbiterLine] {
@@ -181,16 +173,61 @@ final class CardTray {
 
         for bolt in bolts {
             bolt.fillColor = nil
-            bolt.strokeColor = NSColor.white.cgColor
             bolt.lineJoin = .miter
             bolt.lineCap = .round
-            bolt.shadowColor = NSColor.white.cgColor
             bolt.shadowOpacity = 1
             bolt.shadowOffset = .zero
             bolt.contentsScale = scale
             bolt.opacity = 0
             root.addSublayer(bolt)
         }
+
+        applyCurrentTheme()
+        themeObserver = NotificationCenter.default.addObserver(
+            forName: .captureGlowThemeChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyCurrentTheme() }
+        }
+    }
+
+    deinit {
+        if let observer = themeObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    private func applyCurrentTheme() {
+        let palette = CaptureGlowPalette.currentScreenshot
+        let strokeColor = palette.isRainbow ? palette.glowNSColor.cgColor : palette.coreNSColor.cgColor
+        let glowColor = palette.glowNSColor.cgColor
+        let shadeColor = palette.shadeNSColor.cgColor
+        let shadeShadow = palette.shadeShadowNSColor.cgColor
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backdrop.fillColor = (palette.isDarkCore ? palette.coreNSColor : palette.glowNSColor)
+            .withAlphaComponent(0.08).cgColor
+        shade.strokeColor = shadeColor
+        shade.shadowColor = shadeShadow
+        line.strokeColor = strokeColor
+        line.shadowColor = glowColor
+        hoverOrbiterShade.strokeColor = shadeColor
+        hoverOrbiterShade.shadowColor = shadeShadow
+        hoverOrbiterLine.strokeColor = strokeColor
+        hoverOrbiterLine.shadowColor = glowColor
+        for bolt in bolts {
+            bolt.strokeColor = strokeColor
+            bolt.shadowColor = glowColor
+        }
+        for edge in photoEdges.values {
+            edge.shade.strokeColor = shadeColor
+            edge.shade.shadowColor = shadeShadow
+            edge.line.strokeColor = strokeColor
+            edge.line.shadowColor = glowColor
+        }
+        CATransaction.commit()
     }
 
     private var photoLayers: [CAShapeLayer] {
@@ -205,16 +242,17 @@ final class CardTray {
     private var currentPhotoBloom: CGFloat { isHovering ? 8 : 4 }
 
     private func makePhotoEdge() -> (shade: CAShapeLayer, line: CAShapeLayer) {
+        let palette = CaptureGlowPalette.currentScreenshot
         let shade = CAShapeLayer()
-        shade.strokeColor = NSColor.black.withAlphaComponent(0.3).cgColor
+        shade.strokeColor = palette.shadeNSColor.cgColor
         shade.lineWidth = currentPhotoWidth + 1.5
-        shade.shadowColor = NSColor.black.cgColor
+        shade.shadowColor = palette.shadeShadowNSColor.cgColor
         shade.shadowOpacity = 0.4
         shade.shadowRadius = 2
         let line = CAShapeLayer()
-        line.strokeColor = NSColor.white.cgColor
+        line.strokeColor = (palette.isRainbow ? palette.glowNSColor : palette.coreNSColor).cgColor
         line.lineWidth = currentPhotoWidth
-        line.shadowColor = NSColor.white.cgColor
+        line.shadowColor = palette.glowNSColor.cgColor
         line.shadowOpacity = 1
         line.shadowRadius = currentPhotoBloom
         for layer in [shade, line] {
@@ -795,13 +833,14 @@ final class CardTray {
         let trail: [(lag: CFTimeInterval, opacity: Float)] = [(0.2, 0.5), (0.28, 0.25)]
         dropAfterimages(of: id)
         var ghosts: [CAShapeLayer] = []
+        let palette = CaptureGlowPalette.currentScreenshot
         for afterimage in trail {
             let ghost = CAShapeLayer()
             ghost.path = toPath
             ghost.fillColor = nil
-            ghost.strokeColor = NSColor.white.cgColor
+            ghost.strokeColor = (palette.isRainbow ? palette.glowNSColor : palette.coreNSColor).cgColor
             ghost.lineWidth = 2
-            ghost.shadowColor = NSColor.white.cgColor
+            ghost.shadowColor = palette.glowNSColor.cgColor
             ghost.shadowOpacity = 1
             ghost.shadowRadius = 8
             ghost.shadowOffset = .zero
@@ -862,18 +901,25 @@ final class CardTray {
         let strands: [(width: CGFloat, lag: CFTimeInterval)] = [(5, 0.04), (3, 0.08), (1.5, 0.14)]
         dropStreaks()
         var streaks: [CAShapeLayer] = []
+        let palette = CaptureGlowPalette.currentScreenshot
         for half in [halfPath(local, right: true), halfPath(local, right: false)] {
             let shade = streakLayer(half, width: 7)
-            shade.strokeColor = NSColor.black.withAlphaComponent(0.35).cgColor
-            shade.shadowColor = NSColor.black.cgColor
+            shade.strokeColor = palette.shadeNSColor.cgColor
+            shade.shadowColor = palette.shadeShadowNSColor.cgColor
             shade.shadowOpacity = 0.6
             shade.shadowRadius = 4
             shade.add(comet(begin: begin, run: run, lag: strands[1].lag, timing: timing), forKey: "comet")
             streaks.append(shade)
-            for strand in strands {
+            for (index, strand) in strands.enumerated() {
                 let light = streakLayer(half, width: strand.width)
-                light.strokeColor = NSColor.white.cgColor
-                light.shadowColor = NSColor.white.cgColor
+                let color: NSColor
+                if palette.isRainbow {
+                    color = palette.ringNSColors[index % max(1, palette.ringNSColors.count - 1)]
+                } else {
+                    color = index == 0 ? palette.glowNSColor : palette.coreNSColor
+                }
+                light.strokeColor = color.cgColor
+                light.shadowColor = palette.glowNSColor.cgColor
                 light.shadowOpacity = 1
                 light.shadowRadius = 12
                 light.add(comet(begin: begin, run: run, lag: strand.lag, timing: timing), forKey: "comet")

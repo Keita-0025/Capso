@@ -27,6 +27,7 @@ final class GlowCursor: NSObject {
     private var headPoint: CGPoint?
     /// False for a streak with no cross at its head, as behind a drag.
     private let showsHead: Bool
+    private var palette: CaptureGlowPalette = .currentScreenshot
 
     /// How long a point of the streak lives behind the pointer.
     private static let streakDuration: CFTimeInterval = 0.28
@@ -43,9 +44,7 @@ final class GlowCursor: NSObject {
         container.masksToBounds = false
         container.zPosition = 1000
 
-        // Streak: a dark shadow pass under a glowing white pass.
-        Self.styleShade(streakShade)
-        Self.styleLight(streak)
+        // Streak: a contrast pass under a glowing light pass.
         container.addSublayer(streakShade)
         container.addSublayer(streak)
 
@@ -59,14 +58,31 @@ final class GlowCursor: NSObject {
             layer.path = path
             layer.shadowPath = path
         }
-        Self.styleShade(crossShade)
-        Self.styleLight(cross)
-        // A hairline dark rim, so the white arms keep their edge on white.
-        cross.strokeColor = NSColor.black.withAlphaComponent(0.4).cgColor
-        cross.lineWidth = 0.5
         head.addSublayer(crossShade)
         head.addSublayer(cross)
         container.addSublayer(head)
+
+        applyPalette(.currentScreenshot)
+    }
+
+    /// Re-reads the current screenshot glow theme and styles all cursor layers.
+    func refreshTheme() {
+        applyPalette(.currentScreenshot)
+    }
+
+    private func applyPalette(_ palette: CaptureGlowPalette) {
+        self.palette = palette
+        withoutAnimation {
+            Self.styleShade(streakShade, palette: palette)
+            Self.styleLight(streak, palette: palette)
+            Self.styleShade(crossShade, palette: palette)
+            Self.styleLight(cross, palette: palette)
+            // A hairline rim keeps the cross crisp on matching backgrounds.
+            cross.strokeColor = (palette.isDarkCore
+                ? NSColor.white.withAlphaComponent(0.78)
+                : NSColor.black.withAlphaComponent(0.4)).cgColor
+            cross.lineWidth = palette.isDarkCore ? 0.8 : 0.5
+        }
     }
 
     /// Puts the cursor's layers on top of `view`'s own drawing.
@@ -99,6 +115,7 @@ final class GlowCursor: NSObject {
         withoutAnimation {
             head.isHidden = !showsHead
             head.position = point
+            updateRainbowColorIfNeeded(now: CACurrentMediaTime())
         }
         samples.append(Sample(point: point, time: CACurrentMediaTime()))
         startTicking()
@@ -114,22 +131,32 @@ final class GlowCursor: NSObject {
 
     // MARK: - Look
 
-    /// White light with a white bloom around it.
-    static func styleLight(_ layer: CAShapeLayer) {
-        layer.fillColor = NSColor.white.cgColor
-        layer.shadowColor = NSColor.white.cgColor
-        layer.shadowOpacity = 1
+    /// Themed light with an outer bloom around it.
+    static func styleLight(_ layer: CAShapeLayer, palette: CaptureGlowPalette = .currentScreenshot) {
+        layer.fillColor = palette.coreNSColor.cgColor
+        layer.shadowColor = palette.glowNSColor.cgColor
+        layer.shadowOpacity = palette.isDarkCore ? 0.9 : 1
         layer.shadowRadius = 6
         layer.shadowOffset = .zero
     }
 
-    /// A soft dark halo under the light, for white backgrounds.
-    static func styleShade(_ layer: CAShapeLayer) {
-        layer.fillColor = NSColor.black.withAlphaComponent(0.35).cgColor
-        layer.shadowColor = NSColor.black.cgColor
-        layer.shadowOpacity = 0.6
-        layer.shadowRadius = 3
+    /// A contrast halo under the light (dark for bright themes, silver-white for glossy black).
+    static func styleShade(_ layer: CAShapeLayer, palette: CaptureGlowPalette = .currentScreenshot) {
+        layer.fillColor = palette.shadeNSColor.cgColor
+        layer.shadowColor = palette.shadeShadowNSColor.cgColor
+        layer.shadowOpacity = palette.isDarkCore ? 0.85 : 0.6
+        layer.shadowRadius = palette.isDarkCore ? 4 : 3
         layer.shadowOffset = .zero
+    }
+
+    private func updateRainbowColorIfNeeded(now: CFTimeInterval) {
+        guard palette.isRainbow else { return }
+        let phase = CGFloat((now / 2.2).truncatingRemainder(dividingBy: 1.0))
+        let color = palette.sampledNSColor(phase: phase).cgColor
+        streak.fillColor = color
+        streak.shadowColor = color
+        cross.fillColor = color
+        cross.shadowColor = color
     }
 
     /// Four slim pointed ovals around `center`, with a small gap there.
@@ -161,6 +188,9 @@ final class GlowCursor: NSObject {
     @objc private func tick() {
         let now = CACurrentMediaTime()
         samples.removeAll { now - $0.time > Self.streakDuration }
+        if palette.isRainbow {
+            withoutAnimation { updateRainbowColorIfNeeded(now: now) }
+        }
         redrawStreak()
         if samples.isEmpty {
             displayLink?.invalidate()

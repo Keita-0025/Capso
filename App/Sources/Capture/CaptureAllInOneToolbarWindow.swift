@@ -1692,13 +1692,32 @@ final class AllInOneSelectionOverlayView: NSView {
     }
 
     private func drawSelectionBorder(in context: CGContext, rect: CGRect) {
+        let palette = CaptureGlowPalette.currentScreenshot
         context.saveGState()
-        context.setStrokeColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+        context.setStrokeColor(palette.shadeNSColor.cgColor)
         context.setLineWidth(3)
         context.stroke(rect)
-        context.setStrokeColor(NSColor.white.cgColor)
-        context.setLineWidth(1.5)
-        context.stroke(rect)
+        if palette.isRainbow,
+           let gradient = CGGradient(
+               colorsSpace: CGColorSpaceCreateDeviceRGB(),
+               colors: palette.ringCGColors as CFArray,
+               locations: nil
+           ) {
+            context.addRect(rect)
+            context.setLineWidth(1.8)
+            context.replacePathWithStrokedPath()
+            context.clip()
+            context.drawLinearGradient(
+                gradient,
+                start: CGPoint(x: rect.minX, y: rect.maxY),
+                end: CGPoint(x: rect.maxX, y: rect.minY),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        } else {
+            context.setStrokeColor(palette.coreNSColor.cgColor)
+            context.setLineWidth(1.5)
+            context.stroke(rect)
+        }
         context.restoreGState()
     }
 

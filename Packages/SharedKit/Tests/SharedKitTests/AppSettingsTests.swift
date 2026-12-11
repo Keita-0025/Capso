@@ -1015,4 +1015,40 @@ struct AppSettingsTests {
         let settings = AppSettings(defaults: defaults)
         #expect(settings.squareCenterLockShortcut == .default)
     }
+
+    @Test("Capture glow themes default to white for screenshots and rainbow for recording")
+    func captureGlowThemesDefaults() {
+        let settings = makeSettings("test.captureGlowTheme.defaults")
+        #expect(settings.screenshotGlowTheme == .white)
+        #expect(settings.recordingGlowTheme == .rainbow)
+        #expect(CaptureGlowTheme.allCases.count == 10)
+    }
+
+    @Test("Capture glow themes persist across AppSettings instances")
+    func captureGlowThemesPersist() {
+        let suite = "test.captureGlowTheme.persist"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+
+        let first = AppSettings(defaults: defaults)
+        first.screenshotGlowTheme = .obsidian
+        first.recordingGlowTheme = .deepBlue
+
+        let second = AppSettings(defaults: defaults)
+        #expect(second.screenshotGlowTheme == .obsidian)
+        #expect(second.recordingGlowTheme == .deepBlue)
+    }
+
+    @Test("Invalid stored capture glow theme falls back to its default")
+    func captureGlowThemeInvalidFallback() {
+        let suite = "test.captureGlowTheme.invalid"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set("not-a-color", forKey: "screenshotGlowTheme")
+        defaults.set("not-a-color", forKey: "recordingGlowTheme")
+
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.screenshotGlowTheme == .white)
+        #expect(settings.recordingGlowTheme == .rainbow)
+    }
 }
