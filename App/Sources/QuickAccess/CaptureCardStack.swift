@@ -387,10 +387,14 @@ final class CaptureCardStack {
 final class PileGripView: NSView, NSDraggingSource {
     private static let dragStartThreshold: CGFloat = 4
     let displayID: CGDirectDisplayID
+    /// Optional part of the card surface reserved for single-card actions.
+    /// The remaining border area starts a drag of the whole pile.
+    private let excludedRect: CGRect?
     private var mouseDownEvent: NSEvent?
 
-    init(frame: NSRect, displayID: CGDirectDisplayID) {
+    init(frame: NSRect, displayID: CGDirectDisplayID, excludedRect: CGRect? = nil) {
         self.displayID = displayID
+        self.excludedRect = excludedRect
         super.init(frame: frame)
     }
 
@@ -403,7 +407,28 @@ final class PileGripView: NSView, NSDraggingSource {
     override var mouseDownCanMoveWindow: Bool { false }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .openHand)
+        guard let excludedRect else {
+            addCursorRect(bounds, cursor: .openHand)
+            return
+        }
+        let region = bounds.intersection(excludedRect)
+        guard !region.isEmpty else {
+            addCursorRect(bounds, cursor: .openHand)
+            return
+        }
+        addCursorRect(NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: region.minY - bounds.minY), cursor: .openHand)
+        addCursorRect(NSRect(x: bounds.minX, y: region.maxY, width: bounds.width, height: bounds.maxY - region.maxY), cursor: .openHand)
+        addCursorRect(NSRect(x: bounds.minX, y: region.minY, width: region.minX - bounds.minX, height: region.height), cursor: .openHand)
+        addCursorRect(NSRect(x: region.maxX, y: region.minY, width: bounds.maxX - region.maxX, height: region.height), cursor: .openHand)
+    }
+
+    func isPileDragTarget(at point: CGPoint) -> Bool {
+        bounds.contains(point) && !(excludedRect?.contains(point) ?? false)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let localPoint = convert(point, from: superview)
+        return isPileDragTarget(at: localPoint) ? self : nil
     }
 
     override func mouseDown(with event: NSEvent) {

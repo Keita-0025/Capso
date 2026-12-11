@@ -48,6 +48,25 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertTrue(window.collectionBehavior.contains(.fullScreenAuxiliary))
     }
 
+    func testCardBorderStartsPileDragWhilePhotoRemainsSingleCardSurface() throws {
+        let (window, defaultsSuiteName) = try makeWindow(autoClose: false)
+        defer {
+            window.orderOut(nil)
+            UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
+        }
+
+        let contentView = try XCTUnwrap(window.contentView)
+        let grip = try XCTUnwrap(contentView.subviews.compactMap { $0 as? PileGripView }.first)
+
+        XCTAssertFalse(window.isMovableByWindowBackground)
+        let borderPoint = CGPoint(x: 5, y: contentView.bounds.midY)
+        let photoPoint = CGPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
+        XCTAssertTrue(grip.isPileDragTarget(at: borderPoint))
+        XCTAssertFalse(grip.isPileDragTarget(at: photoPoint))
+        XCTAssertIdentical(grip.hitTest(borderPoint), grip)
+        XCTAssertNil(grip.hitTest(photoPoint))
+    }
+
     func testShowPresentsVisibleKeyWindow() throws {
         let (window, defaultsSuiteName) = try makeWindow(autoClose: false)
         defer {

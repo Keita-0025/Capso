@@ -111,7 +111,9 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         self.backgroundColor = .clear
         self.hasShadow = false
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        self.isMovableByWindowBackground = true
+        // Dragging the exposed card border gathers the entire stack. The
+        // thumbnail remains a separate drag source for one screenshot.
+        self.isMovableByWindowBackground = false
         self.animationBehavior = .utilityWindow
         self.hidesOnDeactivate = false
 
@@ -157,6 +159,16 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         self.contentView = hostingView
         self.contentView?.wantsLayer = true
         self.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
+        if let contentView = self.contentView {
+            let bounds = contentView.bounds
+            let pileGrip = PileGripView(
+                frame: bounds,
+                displayID: targetScreen.displayID,
+                excludedRect: CaptureCardStack.photoRect(of: CGRect(origin: .zero, size: bounds.size))
+            )
+            pileGrip.autoresizingMask = [.width, .height]
+            contentView.addSubview(pileGrip)
+        }
     }
 
     private static func targetLanguageDisplay(settings: AppSettings) -> String? {

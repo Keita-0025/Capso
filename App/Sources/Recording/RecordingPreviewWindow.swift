@@ -63,7 +63,9 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         self.backgroundColor = .clear
         self.hasShadow = false
         self.collectionBehavior = [.canJoinAllSpaces, .transient]
-        self.isMovableByWindowBackground = true
+        // Dragging the exposed card border gathers the entire stack. The
+        // thumbnail remains a separate drag source for one recording.
+        self.isMovableByWindowBackground = false
         self.animationBehavior = .utilityWindow
         self.hidesOnDeactivate = false
 
@@ -85,6 +87,14 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         let hostingView = HoverTrackingHostingView(rootView: view)
         hostingView.onHoverChanged = { [weak self] hovering in self?.hoverChanged(hovering) }
         self.contentView = hostingView
+        let bounds = hostingView.bounds
+        let pileGrip = PileGripView(
+            frame: bounds,
+            displayID: screen.displayID,
+            excludedRect: CaptureCardStack.photoRect(of: CGRect(origin: .zero, size: bounds.size))
+        )
+        pileGrip.autoresizingMask = [.width, .height]
+        hostingView.addSubview(pileGrip)
     }
 
     func show() {
