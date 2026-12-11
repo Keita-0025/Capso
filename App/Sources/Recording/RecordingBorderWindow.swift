@@ -1,6 +1,7 @@
 // App/Sources/Recording/RecordingBorderWindow.swift
 import AppKit
 import QuartzCore
+import SharedKit
 
 /// Rainbow light that keeps circling the recorded area while recording.
 ///
@@ -64,8 +65,6 @@ final class RecordingBorderWindow: NSPanel {
 }
 
 private final class RecordingBorderView: NSView {
-    private static let rainbow: [CGColor] = RecordingRainbow.nsColors.map(\.cgColor)
-
     /// One lap around the frame.
     private static let lapDuration: CFTimeInterval = RecordingRainbow.lapDuration
 
@@ -80,6 +79,7 @@ private final class RecordingBorderView: NSView {
     private let softMask = CAShapeLayer()
     private let sharpGradient = CAGradientLayer()
     private let softGradient = CAGradientLayer()
+    nonisolated(unsafe) private var themeObserver: Any?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -89,14 +89,27 @@ private final class RecordingBorderView: NSView {
         configure(light: softLight, gradient: softGradient, mask: softMask)
         configure(light: sharpLight, gradient: sharpGradient, mask: sharpMask)
         // The soft layer is a wide, blurred copy that reads as a glow.
-        softLight.opacity = 0.55
-        softMask.shadowColor = .black
         softMask.shadowOpacity = 1
         softMask.shadowRadius = 7
         softMask.shadowOffset = .zero
 
+        applyCurrentTheme()
         layoutLights()
         startCircling()
+
+        themeObserver = NotificationCenter.default.addObserver(
+            forName: .captureGlowThemeChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyCurrentTheme() }
+        }
+    }
+
+    deinit {
+        if let observer = themeObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
     @available(*, unavailable)
@@ -107,9 +120,21 @@ private final class RecordingBorderView: NSView {
         layoutLights()
     }
 
+    private func applyCurrentTheme() {
+        let palette = CaptureGlowPalette.currentRecording
+        let colors = palette.ringCGColors
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        softGradient.colors = colors
+        sharpGradient.colors = colors
+        softLight.opacity = palette.isDarkCore ? 0.72 : 0.55
+        softMask.shadowColor = palette.isDarkCore ? palette.glowNSColor.cgColor : NSColor.black.cgColor
+        CATransaction.commit()
+    }
+
     private func configure(light: CALayer, gradient: CAGradientLayer, mask: CAShapeLayer) {
         gradient.type = .conic
-        gradient.colors = Self.rainbow
+        gradient.colors = CaptureGlowPalette.currentRecording.ringCGColors
         gradient.startPoint = CGPoint(x: 0.5, y: 0.5)
         gradient.endPoint = CGPoint(x: 0.5, y: 0)
         light.addSublayer(gradient)

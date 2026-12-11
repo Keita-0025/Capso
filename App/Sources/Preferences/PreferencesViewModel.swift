@@ -82,6 +82,30 @@ final class PreferencesViewModel {
     }
 
     // MARK: Screenshots
+    var screenshotGlowTheme: CaptureGlowTheme {
+        get {
+            access(keyPath: \.screenshotGlowTheme)
+            return settings.screenshotGlowTheme
+        }
+        set {
+            withMutation(keyPath: \.screenshotGlowTheme) {
+                settings.screenshotGlowTheme = newValue
+            }
+        }
+    }
+
+    var recordingGlowTheme: CaptureGlowTheme {
+        get {
+            access(keyPath: \.recordingGlowTheme)
+            return settings.recordingGlowTheme
+        }
+        set {
+            withMutation(keyPath: \.recordingGlowTheme) {
+                settings.recordingGlowTheme = newValue
+            }
+        }
+    }
+
     var screenshotShowPreview: Bool {
         get {
             access(keyPath: \.screenshotShowPreview)

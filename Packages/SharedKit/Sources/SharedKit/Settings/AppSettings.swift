@@ -133,6 +133,38 @@ public enum RecordingFormat: String, CaseIterable, Sendable {
     case gif
 }
 
+/// Accent light color used for screenshot selection / flash / cursor glow and
+/// recording borders.
+public enum CaptureGlowTheme: String, CaseIterable, Identifiable, Sendable {
+    case white
+    case obsidian
+    case purple
+    case deepBlue
+    case yellow
+    case red
+    case cyan
+    case green
+    case pink
+    case rainbow
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .white: return String(localized: "White")
+        case .obsidian: return String(localized: "Glossy Black")
+        case .purple: return String(localized: "Purple")
+        case .deepBlue: return String(localized: "Deep Blue")
+        case .yellow: return String(localized: "Yellow")
+        case .red: return String(localized: "Red")
+        case .cyan: return String(localized: "Cyan")
+        case .green: return String(localized: "Green")
+        case .pink: return String(localized: "Pink")
+        case .rainbow: return String(localized: "Rainbow")
+        }
+    }
+}
+
 /// What Save does when annotating a file opened from disk (vs. a fresh capture).
 public enum OpenedImageSaveBehavior: String, CaseIterable, Sendable {
     /// Prompt every time with "Overwrite Original" / "Save as New Copy".
@@ -378,6 +410,34 @@ public final class AppSettings: @unchecked Sendable {
     public var automationURLsAsked: Bool {
         get { defaults.bool(forKey: "automationURLsAsked") }
         set { defaults.set(newValue, forKey: "automationURLsAsked") }
+    }
+
+    // MARK: Appearance / Glow Theme
+
+    /// Light & border color used during screenshot selection, flash, cursor, and Quick Access frame.
+    public var screenshotGlowTheme: CaptureGlowTheme {
+        get {
+            guard let raw = defaults.string(forKey: "screenshotGlowTheme"),
+                  let value = CaptureGlowTheme(rawValue: raw) else { return .white }
+            return value
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: "screenshotGlowTheme")
+            NotificationCenter.default.post(name: .captureGlowThemeChanged, object: nil)
+        }
+    }
+
+    /// Light & border color used around the recorded area and floating controls while recording.
+    public var recordingGlowTheme: CaptureGlowTheme {
+        get {
+            guard let raw = defaults.string(forKey: "recordingGlowTheme"),
+                  let value = CaptureGlowTheme(rawValue: raw) else { return .rainbow }
+            return value
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: "recordingGlowTheme")
+            NotificationCenter.default.post(name: .captureGlowThemeChanged, object: nil)
+        }
     }
 
     // MARK: Export
@@ -1339,4 +1399,7 @@ public extension Notification.Name {
     /// Posted when `cameraPiPFadeOnHover` or `cameraPiPClickThrough` changes,
     /// so a live PiP can re-apply opacity / click-through without observing all UserDefaults writes.
     static let cameraPiPHoverOptionsChanged = Notification.Name("cameraPiPHoverOptionsChanged")
+    /// Posted when `screenshotGlowTheme` or `recordingGlowTheme` changes so
+    /// live overlays, trays, and borders can update immediately.
+    static let captureGlowThemeChanged = Notification.Name("captureGlowThemeChanged")
 }

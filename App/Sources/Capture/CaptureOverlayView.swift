@@ -352,6 +352,7 @@ final class CaptureOverlayView: NSView {
         if window == nil {
             glowCursor.stop()
         } else {
+            glowCursor.refreshTheme()
             glowCursor.layout()
         }
     }
@@ -363,34 +364,7 @@ final class CaptureOverlayView: NSView {
 
     private func drawAreaMode(in context: CGContext) {
         if isDragging {
-            let selectionRect = self.selectionRect
-
-            context.saveGState()
-            context.setFillColor(selectionFillColor.cgColor)
-            context.fill(selectionRect)
-            context.restoreGState()
-
-            // Inner edge to help the fill read on bright backgrounds.
-            context.saveGState()
-            context.setStrokeColor(selectionInnerStrokeColor.cgColor)
-            context.setLineWidth(1.0)
-            context.stroke(selectionRect.insetBy(dx: 1, dy: 1))
-            context.restoreGState()
-
-            // Selection border with shadow glow — visible on any background.
-            // Dark shadow makes it clear on light backgrounds,
-            // white border makes it clear on dark backgrounds.
-            context.saveGState()
-            context.setShadow(
-                offset: .zero,
-                blur: 10,
-                color: NSColor.black.withAlphaComponent(0.5).cgColor
-            )
-            context.setStrokeColor(NSColor.white.withAlphaComponent(0.9).cgColor)
-            context.setLineWidth(1.5)
-            context.stroke(selectionRect)
-            context.restoreGState()
-
+            drawSelectionBox(self.selectionRect, in: context)
             glowPointThisDraw = currentMouseLocation
         } else {
             // Before dragging: either fixed-size rectangle preview or crosshair
@@ -404,29 +378,7 @@ final class CaptureOverlayView: NSView {
                         width: CGFloat(fixedSize.width),
                         height: CGFloat(fixedSize.height)
                     )
-
-                    context.saveGState()
-                    context.setFillColor(selectionFillColor.cgColor)
-                    context.fill(fixedRect)
-                    context.restoreGState()
-
-                    context.saveGState()
-                    context.setStrokeColor(selectionInnerStrokeColor.cgColor)
-                    context.setLineWidth(1.0)
-                    context.stroke(fixedRect.insetBy(dx: 1, dy: 1))
-                    context.restoreGState()
-
-                    context.saveGState()
-                    context.setShadow(
-                        offset: .zero,
-                        blur: 10,
-                        color: NSColor.black.withAlphaComponent(0.5).cgColor
-                    )
-                    context.setStrokeColor(NSColor.white.withAlphaComponent(0.9).cgColor)
-                    context.setLineWidth(1.5)
-                    context.stroke(fixedRect)
-                    context.restoreGState()
-
+                    drawSelectionBox(fixedRect, in: context)
                 }
                 // Still draw badge even without a mouse location
                 drawPresetBadge(in: context)
@@ -449,6 +401,70 @@ final class CaptureOverlayView: NSView {
                 drawPresetBadge(in: context)
             }
         }
+    }
+
+    private func drawSelectionBox(_ rect: CGRect, in context: CGContext) {
+        let palette = CaptureGlowPalette(theme: settings.screenshotGlowTheme)
+
+        // Subtle themed fill inside the selection rectangle.
+        context.saveGState()
+        context.setFillColor(palette.selectionFillNSColor.cgColor)
+        context.fill(rect)
+        context.restoreGState()
+
+        // Inner hairline to help the frame read on bright or dark backgrounds.
+        context.saveGState()
+        context.setStrokeColor(palette.selectionInnerStrokeNSColor.cgColor)
+        context.setLineWidth(1.0)
+        context.stroke(rect.insetBy(dx: 1, dy: 1))
+        context.restoreGState()
+
+        // Contrast under-stroke (dark halo for light themes, metallic silver rim for glossy black).
+        context.saveGState()
+        context.setShadow(
+            offset: .zero,
+            blur: palette.isDarkCore ? 7 : 6,
+            color: palette.shadeShadowNSColor.withAlphaComponent(palette.isDarkCore ? 0.85 : 0.45).cgColor
+        )
+        context.setStrokeColor(palette.shadeNSColor.cgColor)
+        context.setLineWidth(palette.isDarkCore ? 3.2 : 2.6)
+        context.stroke(rect)
+        context.restoreGState()
+
+        // Themed selection border with glow.
+        context.saveGState()
+        if palette.isRainbow,
+           let gradient = CGGradient(
+               colorsSpace: CGColorSpaceCreateDeviceRGB(),
+               colors: palette.ringCGColors as CFArray,
+               locations: nil
+           ) {
+            context.setShadow(
+                offset: .zero,
+                blur: 8,
+                color: palette.glowNSColor.withAlphaComponent(0.75).cgColor
+            )
+            context.addRect(rect)
+            context.setLineWidth(2.0)
+            context.replacePathWithStrokedPath()
+            context.clip()
+            context.drawLinearGradient(
+                gradient,
+                start: CGPoint(x: rect.minX, y: rect.maxY),
+                end: CGPoint(x: rect.maxX, y: rect.minY),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        } else {
+            context.setShadow(
+                offset: .zero,
+                blur: 10,
+                color: palette.glowNSColor.withAlphaComponent(palette.isDarkCore ? 0.9 : 0.8).cgColor
+            )
+            context.setStrokeColor(palette.coreNSColor.withAlphaComponent(0.96).cgColor)
+            context.setLineWidth(palette.isDarkCore ? 2.0 : 1.6)
+            context.stroke(rect)
+        }
+        context.restoreGState()
     }
 
     // MARK: - Preset Badge
@@ -561,12 +577,49 @@ final class CaptureOverlayView: NSView {
             transform: nil
         )
 
-        context.setStrokeColor(windowBorderColor.cgColor)
-        context.setLineWidth(3.0)
-        context.addPath(roundedPath)
-        context.strokePath()
+        let palette = CaptureGlowPalette(theme: settings.screenshotGlowTheme)
+        let borderColor = settings.screenshotGlowTheme == .white ? windowBorderColor : palette.coreNSColor
+        let fillColor = settings.screenshotGlowTheme == .white
+            ? windowHighlightColor
+            : (palette.isDarkCore
+                ? palette.coreNSColor.withAlphaComponent(0.24)
+                : palette.glowNSColor.withAlphaComponent(0.24))
 
-        context.setFillColor(windowHighlightColor.cgColor)
+        if palette.isRainbow,
+           let gradient = CGGradient(
+               colorsSpace: CGColorSpaceCreateDeviceRGB(),
+               colors: palette.ringCGColors as CFArray,
+               locations: nil
+           ) {
+            context.saveGState()
+            context.addPath(roundedPath)
+            context.setLineWidth(3.0)
+            context.replacePathWithStrokedPath()
+            context.clip()
+            context.drawLinearGradient(
+                gradient,
+                start: CGPoint(x: viewRect.minX, y: viewRect.maxY),
+                end: CGPoint(x: viewRect.maxX, y: viewRect.minY),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+            context.restoreGState()
+        } else {
+            context.saveGState()
+            if palette.isDarkCore {
+                context.setShadow(
+                    offset: .zero,
+                    blur: 8,
+                    color: palette.glowNSColor.withAlphaComponent(0.85).cgColor
+                )
+            }
+            context.setStrokeColor(borderColor.cgColor)
+            context.setLineWidth(3.0)
+            context.addPath(roundedPath)
+            context.strokePath()
+            context.restoreGState()
+        }
+
+        context.setFillColor(fillColor.cgColor)
         context.addPath(roundedPath)
         context.fillPath()
 

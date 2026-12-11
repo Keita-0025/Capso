@@ -1,6 +1,126 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Appearance" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外観"
+          }
+        }
+      }
+    },
+    "Capture Light Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプチャの光カラー"
+          }
+        }
+      }
+    },
+    "Color of the selection frame, cursor glow, and capture flash" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択枠・カーソル光・撮影フラッシュの色"
+          }
+        }
+      }
+    },
+    "Recording Border Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画枠の光カラー"
+          }
+        }
+      }
+    },
+    "Color of the animated border and floating controls glow while recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中の枠と操作バーに回る光の色"
+          }
+        }
+      }
+    },
+    "Click to replay capture flash" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックして撮影フラッシュを再生"
+          }
+        }
+      }
+    },
+    "Live recording border preview" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画枠のライブプレビュー"
+          }
+        }
+      }
+    },
+    "Glossy Black" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黒光りブラック"
+          }
+        }
+      }
+    },
+    "Deep Blue" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディープブルー"
+          }
+        }
+      }
+    },
+    "Cyan" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水色"
+          }
+        }
+      }
+    },
+    "Pink" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンク"
+          }
+        }
+      }
+    },
+    "Rainbow" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虹色"
+          }
+        }
+      }
+    },
     "Clear Before Today" : {
       "localizations" : {
         "ja" : {

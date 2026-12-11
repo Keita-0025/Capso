@@ -1,5 +1,6 @@
 // App/Sources/Support/LiquidGlass.swift
 import AppKit
+import SharedKit
 import SwiftUI
 
 extension View {
@@ -53,72 +54,107 @@ enum RecordingRainbow {
     static let lapDuration: TimeInterval = 4
 }
 
-/// A rainbow edge that keeps circling `shape`, like the recording border.
+/// A themed glowing edge that keeps circling `shape`, like the recording border.
 struct RainbowRing<S: InsettableShape>: View {
     let shape: S
     var lineWidth: CGFloat = 1.5
+    var theme: CaptureGlowTheme? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var storedTheme: CaptureGlowTheme = AppSettings().recordingGlowTheme
+
+    private var activePalette: CaptureGlowPalette {
+        CaptureGlowPalette(theme: theme ?? storedTheme)
+    }
 
     var body: some View {
+        let palette = activePalette
         TimelineView(.animation(paused: reduceMotion)) { context in
             let progress = context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: RecordingRainbow.lapDuration) / RecordingRainbow.lapDuration
             let gradient = AngularGradient(
-                colors: RecordingRainbow.colors,
+                colors: palette.ringColors,
                 center: .center,
                 angle: .degrees(progress * 360)
             )
             ZStack {
+                if palette.isDarkCore {
+                    shape.strokeBorder(palette.shadeColor, lineWidth: lineWidth + 2)
+                        .blur(radius: 2)
+                }
                 // Soft glow under a sharp edge.
                 shape.strokeBorder(gradient, lineWidth: lineWidth * 3)
                     .blur(radius: 3)
-                    .opacity(0.6)
+                    .opacity(palette.isDarkCore ? 0.75 : 0.6)
                 shape.strokeBorder(gradient, lineWidth: lineWidth)
             }
         }
         .allowsHitTesting(false)
+        .onReceive(NotificationCenter.default.publisher(for: .captureGlowThemeChanged)) { _ in
+            if theme == nil {
+                storedTheme = AppSettings().recordingGlowTheme
+            }
+        }
     }
 }
 
-/// The white light that marks a chosen item, like the light round a
-/// capture: a faint white edge with a bright streak that keeps circling
-/// it, over a dark pass so it still reads on white.
+/// The themed light that marks a chosen item, like the light round a
+/// capture: a faint edge with a bright streak that keeps circling
+/// it, over a contrast pass so it still reads on any background.
 struct LightRing<S: InsettableShape>: View {
     let shape: S
     var lineWidth: CGFloat = 1.5
+    var theme: CaptureGlowTheme? = nil
 
     /// Seconds for one lap.
     static var lapDuration: TimeInterval { 2.4 }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var storedTheme: CaptureGlowTheme = AppSettings().screenshotGlowTheme
+
+    private var activePalette: CaptureGlowPalette {
+        CaptureGlowPalette(theme: theme ?? storedTheme)
+    }
 
     var body: some View {
+        let palette = activePalette
         TimelineView(.animation(paused: reduceMotion)) { context in
             let progress = context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: Self.lapDuration) / Self.lapDuration
-            // A streak: clear for most of the way round, brightening to a
-            // white head.
-            let streak = AngularGradient(
-                stops: [
-                    .init(color: .white.opacity(0), location: 0),
-                    .init(color: .white.opacity(0), location: 0.5),
-                    .init(color: .white, location: 0.97),
-                    .init(color: .white.opacity(0), location: 1),
-                ],
-                center: .center,
-                angle: .degrees(progress * 360)
-            )
+            let streakColor = palette.isDarkCore ? palette.glowColor : palette.coreColor
+            let streak: AngularGradient = if palette.isRainbow {
+                AngularGradient(
+                    colors: palette.ringColors,
+                    center: .center,
+                    angle: .degrees(progress * 360)
+                )
+            } else {
+                AngularGradient(
+                    stops: [
+                        .init(color: streakColor.opacity(0), location: 0),
+                        .init(color: streakColor.opacity(0), location: 0.5),
+                        .init(color: streakColor, location: 0.97),
+                        .init(color: streakColor.opacity(0), location: 1),
+                    ],
+                    center: .center,
+                    angle: .degrees(progress * 360)
+                )
+            }
             ZStack {
-                shape.strokeBorder(Color.black.opacity(0.35), lineWidth: lineWidth + 1.5)
+                shape.strokeBorder(palette.shadeColor, lineWidth: lineWidth + 1.5)
                     .blur(radius: 1.5)
-                shape.strokeBorder(Color.white.opacity(0.55), lineWidth: lineWidth)
-                    .shadow(color: .white.opacity(0.6), radius: 3)
+                shape.strokeBorder(palette.coreColor.opacity(palette.isDarkCore ? 0.85 : 0.55), lineWidth: lineWidth)
+                    .shadow(color: palette.glowColor.opacity(0.6), radius: 3)
                 shape.strokeBorder(streak, lineWidth: lineWidth * 3)
                     .blur(radius: 4)
                 shape.strokeBorder(streak, lineWidth: lineWidth + 0.5)
             }
         }
         .allowsHitTesting(false)
+        .onReceive(NotificationCenter.default.publisher(for: .captureGlowThemeChanged)) { _ in
+            if theme == nil {
+                storedTheme = AppSettings().screenshotGlowTheme
+            }
+        }
     }
 }

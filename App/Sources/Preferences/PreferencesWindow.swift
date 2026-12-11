@@ -30,38 +30,61 @@ final class PreferencesWindow {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 480),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 540),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.identifier = DockPresenceController.windowIdentifier
         window.title = String(localized: "Capso Settings")
-        window.minSize = NSSize(width: 680, height: 480)
-        window.maxSize = NSSize(width: 680, height: 480)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.minSize = NSSize(width: 720, height: 480)
         window.isReleasedWhenClosed = false
         window.center()
 
-        // Liquid Glass-inspired background
-        let visualEffect = NSVisualEffectView()
-        visualEffect.blendingMode = .behindWindow
-        visualEffect.material = .sidebar
-        visualEffect.state = .active
-        window.contentView = visualEffect
-
         let viewModel = PreferencesViewModel(settings: settings, permissionManager: permissionManager)
-        let hostingView = NSHostingView(rootView: PreferencesView(viewModel: viewModel, updateManager: updateManager, initialTab: tab))
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
-        visualEffect.addSubview(hostingView)
-        NSLayoutConstraint.activate([
-            hostingView.topAnchor.constraint(equalTo: visualEffect.topAnchor),
-            hostingView.bottomAnchor.constraint(equalTo: visualEffect.bottomAnchor),
-            hostingView.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor),
-            hostingView.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor),
-        ])
+        let hostingView = NSHostingView(
+            rootView: PreferencesView(viewModel: viewModel, updateManager: updateManager, initialTab: tab)
+        )
+        window.contentView = Self.makeBackground(content: hostingView)
+
+        if #available(macOS 26.0, *) {
+            // Let Liquid Glass show the desktop cleanly through the entire window,
+            // matching HistoryWindow's translucent glass surface and corner radius.
+            window.isOpaque = false
+            window.backgroundColor = NSColor(white: 0, alpha: 0.001)
+        }
 
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Native Liquid Glass behind the whole window on macOS 26, matching HistoryWindow,
+    /// with a behind-window material fallback on earlier macOS versions.
+    private static func makeBackground(content: NSView) -> NSView {
+#if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.style = .regular
+            glass.contentView = content
+            return glass
+        }
+#endif
+        let visualEffect = NSVisualEffectView()
+        visualEffect.blendingMode = .behindWindow
+        visualEffect.material = .sidebar
+        visualEffect.state = .active
+        content.translatesAutoresizingMaskIntoConstraints = false
+        visualEffect.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: visualEffect.topAnchor),
+            content.bottomAnchor.constraint(equalTo: visualEffect.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor),
+        ])
+        return visualEffect
     }
 }

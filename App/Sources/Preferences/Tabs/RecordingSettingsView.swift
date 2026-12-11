@@ -10,6 +10,17 @@ struct RecordingSettingsView: View {
             Text("Recording")
                 .font(.system(size: 20, weight: .bold))
 
+            SettingGroup(title: "Appearance") {
+                SettingCard {
+                    CaptureGlowThemePicker(
+                        title: "Recording Border Color",
+                        subtitle: "Color of the animated border and floating controls glow while recording",
+                        previewKind: .recording,
+                        selection: $viewModel.recordingGlowTheme
+                    )
+                }
+            }
+
             SettingGroup(title: "Cursor") {
                 SettingCard {
                     SettingRow(label: "Show Cursor") {
