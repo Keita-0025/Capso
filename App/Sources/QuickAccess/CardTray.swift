@@ -19,6 +19,8 @@ final class CardTray {
     typealias Photo = (id: ObjectIdentifier, rect: CGRect)
 
     private let window: NSPanel
+    /// An invisible pane over the frame; dragging the frame moves the pile.
+    private let grip: NSPanel
     private let shade = CAShapeLayer()
     private let line = CAShapeLayer()
     /// The edge round each photo, drawn the same two ways but fainter.
@@ -45,6 +47,7 @@ final class CardTray {
     /// The streaks of the latest flash, dropped if the frame changes shape
     /// before they run.
     private var streaks: [CAShapeLayer] = []
+    private(set) var isLocked = false
 
     private static let restOpacity: Float = 0.85
     private static let restWidth: CGFloat = 2
@@ -53,6 +56,8 @@ final class CardTray {
     private static let photoOpacity: Float = 0.6
     private static let photoWidth: CGFloat = 1.2
     private static var photoRadius: CGFloat { CaptureCardStack.photoCornerRadius + photoGap }
+    private static let gripReach: CGFloat = 8
+    private static let lockedColor = NSColor(red: 0.95, green: 0.84, blue: 0.56, alpha: 1)
     /// How far behind its photo a chasing edge runs.
     private static let chaseLag: CFTimeInterval = 0.12
 
@@ -76,6 +81,25 @@ final class CardTray {
         window.isReleasedWhenClosed = false
         // Off the screen at once when hidden, with no fade that a capture could catch.
         window.animationBehavior = .none
+
+        grip = NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        grip.isOpaque = false
+        // A nearly transparent fill keeps this window interactive without
+        // making the frame area visibly darker.
+        grip.backgroundColor = NSColor(white: 0, alpha: 0.01)
+        grip.hasShadow = false
+        grip.sharingType = .none
+        grip.level = window.level
+        grip.collectionBehavior = window.collectionBehavior
+        grip.isReleasedWhenClosed = false
+        grip.animationBehavior = .none
+        grip.becomesKeyOnlyIfNeeded = true
+        grip.contentView = PileGripView(frame: .zero, displayID: screen.displayID)
 
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
         view.wantsLayer = true
@@ -115,9 +139,10 @@ final class CardTray {
         shade.shadowOpacity = 0.4
         shade.shadowRadius = 2
         let line = CAShapeLayer()
-        line.strokeColor = NSColor.white.cgColor
+        let color = isLocked ? Self.lockedColor : NSColor.white
+        line.strokeColor = color.cgColor
         line.lineWidth = Self.photoWidth
-        line.shadowColor = NSColor.white.cgColor
+        line.shadowColor = color.cgColor
         line.shadowOpacity = 1
         line.shadowRadius = 4
         for layer in [shade, line] {
@@ -128,6 +153,24 @@ final class CardTray {
             root.addSublayer(layer)
         }
         return (shade, line)
+    }
+
+    /// Tints the frame and photo edges pale gold while the pile is locked.
+    func setLocked(_ locked: Bool) {
+        guard locked != isLocked else { return }
+        isLocked = locked
+        let color = (locked ? Self.lockedColor : NSColor.white).cgColor
+        for layer in [line] + photoEdges.values.map(\.line) {
+            for key in ["strokeColor", "shadowColor"] {
+                let change = CABasicAnimation(keyPath: key)
+                change.fromValue = layer.presentation()?.value(forKeyPath: key)
+                change.toValue = color
+                change.duration = 0.25
+                layer.add(change, forKey: key)
+            }
+            layer.strokeColor = color
+            layer.shadowColor = color
+        }
     }
 
     /// Moves the frame to `newRect` (the photos' union, screen coordinates)
@@ -183,7 +226,9 @@ final class CardTray {
             }
         }
         setPhotos(newPhotos, origins: origins, duration: duration, timing: timing)
-        if !window.isVisible, !isHidden { window.orderFrontRegardless() }
+        grip.setFrame(rect.insetBy(dx: -Self.gripReach, dy: -Self.gripReach), display: false)
+        if let view = grip.contentView { grip.invalidateCursorRects(for: view) }
+        if !isHidden { showWindows() }
     }
 
     /// Moves each photo's edge to its new place. A photo that stays moves
@@ -493,18 +538,25 @@ final class CardTray {
         isClosing = true
         closeID = UUID()
         window.orderOut(nil)
+        grip.orderOut(nil)
+    }
+
+    private func showWindows() {
+        if !window.isVisible { window.orderFrontRegardless() }
+        if !grip.isVisible { grip.orderFrontRegardless() }
     }
 
     /// Off the screen at once, as while a capture is taken.
     func hide() {
         isHidden = true
         window.orderOut(nil)
+        grip.orderOut(nil)
     }
 
     func unhide() {
         isHidden = false
         guard !rect.isEmpty, !isClosing else { return }
-        window.orderFrontRegardless()
+        showWindows()
     }
 
     /// Fades the frame away; `completion` runs once it is gone unless a
@@ -512,6 +564,7 @@ final class CardTray {
     func close(completion: @escaping () -> Void) {
         guard !isClosing else { return }
         isClosing = true
+        grip.orderOut(nil)
         dropStreaks()
         dropAllAfterimages()
         let id = UUID()

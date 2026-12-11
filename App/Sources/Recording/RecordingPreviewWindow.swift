@@ -7,6 +7,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     var onClose: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
     var clipboardItem: CaptureCardClipboardItem?
+    private let captureFileURLProvider: () -> URL?
+    var captureFileURL: URL? { captureFileURLProvider() ?? (try? clipboardItem?.fileURL()) }
 
     func evictFromStack() {
         close()
@@ -19,6 +21,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
 
     private var autoDismissTimer: Timer?
     private var isClosing = false
+    private var alphaBeforePileDrag: CGFloat?
     private let settings: AppSettings
     let stackScreen: NSScreen
 
@@ -31,6 +34,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     ) {
         self.state = state
         self.settings = settings
+        self.captureFileURLProvider = dragFileURL
 
         // Same size as a screenshot card.
         let windowWidth: CGFloat = 288
@@ -59,7 +63,9 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         self.backgroundColor = .clear
         self.hasShadow = false
         self.collectionBehavior = [.canJoinAllSpaces, .transient]
-        self.isMovableByWindowBackground = true
+        // Dragging the exposed card border gathers the entire stack. The
+        // thumbnail remains a separate drag source for one recording.
+        self.isMovableByWindowBackground = false
         self.animationBehavior = .utilityWindow
         self.hidesOnDeactivate = false
 
@@ -72,7 +78,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
             // Dropped into another app, the card goes like a screenshot's
             // does; the recording stays in the history.
             onDragEnded: { [weak self] dropped in
-                guard let self, dropped, self.settings.quickAccessCloseAfterDrag else { return }
+                guard let self, dropped, self.settings.quickAccessCloseAfterDrag,
+                      !CaptureCardStack.shared.isLocked else { return }
                 self.onClose?()
             }
         )
@@ -80,6 +87,14 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         let hostingView = HoverTrackingHostingView(rootView: view)
         hostingView.onHoverChanged = { [weak self] hovering in self?.hoverChanged(hovering) }
         self.contentView = hostingView
+        let bounds = hostingView.bounds
+        let pileGrip = PileGripView(
+            frame: bounds,
+            displayID: screen.displayID,
+            excludedRect: CaptureCardStack.photoRect(of: CGRect(origin: .zero, size: bounds.size))
+        )
+        pileGrip.autoresizingMask = [.width, .height]
+        hostingView.addSubview(pileGrip)
     }
 
     func show() {
@@ -108,12 +123,14 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         autoDismissTimer = nil
         // A hover-exit can arrive while the panel fades out; a timer started
         // then would close whichever preview is current by that time.
-        guard settings.quickAccessAutoClose, !isClosing else { return }
+        guard settings.quickAccessAutoClose, !isClosing,
+              !CaptureCardStack.shared.isLocked else { return }
         autoDismissTimer = Timer.scheduledTimer(
             withTimeInterval: TimeInterval(settings.quickAccessAutoCloseInterval),
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
+                guard !CaptureCardStack.shared.isLocked else { return }
                 self?.onClose?()
             }
         }
@@ -144,6 +161,36 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     func restartAutoDismissIfRunning() {
         guard autoDismissTimer != nil else { return }
         scheduleAutoDismiss()
+    }
+
+    func beginPileDrag() {
+        guard !isClosing, alphaBeforePileDrag == nil else { return }
+        autoDismissTimer?.invalidate()
+        autoDismissTimer = nil
+        alphaBeforePileDrag = alphaValue
+        alphaValue = 0
+        ignoresMouseEvents = true
+    }
+
+    func endPileDrag(dropped: Bool) {
+        guard let alpha = alphaBeforePileDrag else { return }
+        alphaBeforePileDrag = nil
+        if dropped, settings.quickAccessCloseAfterDrag, !CaptureCardStack.shared.isLocked {
+            onClose?()
+            return
+        }
+        alphaValue = alpha
+        ignoresMouseEvents = false
+        scheduleAutoDismiss()
+    }
+
+    func lockChanged() {
+        if CaptureCardStack.shared.isLocked {
+            autoDismissTimer?.invalidate()
+            autoDismissTimer = nil
+        } else if !isClosing, !state.isHovering {
+            scheduleAutoDismiss()
+        }
     }
 
     /// Keep the preview up while the pointer is on it (to drag or click),

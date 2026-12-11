@@ -48,6 +48,25 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertTrue(window.collectionBehavior.contains(.fullScreenAuxiliary))
     }
 
+    func testCardBorderStartsPileDragWhilePhotoRemainsSingleCardSurface() throws {
+        let (window, defaultsSuiteName) = try makeWindow(autoClose: false)
+        defer {
+            window.orderOut(nil)
+            UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
+        }
+
+        let contentView = try XCTUnwrap(window.contentView)
+        let grip = try XCTUnwrap(contentView.subviews.compactMap { $0 as? PileGripView }.first)
+
+        XCTAssertFalse(window.isMovableByWindowBackground)
+        let borderPoint = CGPoint(x: 5, y: contentView.bounds.midY)
+        let photoPoint = CGPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
+        XCTAssertTrue(grip.isPileDragTarget(at: borderPoint))
+        XCTAssertFalse(grip.isPileDragTarget(at: photoPoint))
+        XCTAssertIdentical(grip.hitTest(borderPoint), grip)
+        XCTAssertNil(grip.hitTest(photoPoint))
+    }
+
     func testShowPresentsVisibleKeyWindow() throws {
         let (window, defaultsSuiteName) = try makeWindow(autoClose: false)
         defer {
@@ -81,6 +100,35 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
 
         settleRunLoop(for: 0.8)
 
+        XCTAssertEqual(closeCount, 1)
+    }
+
+    func testLockedCapturePilePausesAutoCloseUntilUnlocked() throws {
+        let (window, defaultsSuiteName) = try makeWindow(autoClose: true, interval: 1)
+        let stack = CaptureCardStack.shared
+        defer {
+            if stack.isLocked { stack.toggleLock() }
+            stack.remove(window)
+            window.orderOut(nil)
+            UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
+        }
+        var closeCount = 0
+        window.onClose = { closeCount += 1 }
+
+        stack.add(window)
+        window.show()
+        stack.toggleLock()
+        XCTAssertTrue(stack.isLocked)
+
+        settleRunLoop(for: 1.2)
+
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(closeCount, 0)
+
+        stack.toggleLock()
+        settleRunLoop(for: 1.2)
+
+        XCTAssertFalse(stack.isLocked)
         XCTAssertEqual(closeCount, 1)
     }
 

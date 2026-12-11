@@ -37,13 +37,21 @@ extension KeyboardShortcuts.Name {
     /// Throws away the newest capture card: its saved file goes to the
     /// Trash and its history entry is removed. Unbound by default.
     static let deleteLatestCapture = Self("deleteLatestCapture")
+    static let legacyToggleCardLockCommandM = Self("toggleCardLockCommandM")
+    /// Locks the capture cards so none closes by itself, or unlocks them.
+    /// Hyper-8 is the default because a Karabiner layer sends it for Left Command-M;
+    /// a direct Command-M binding never sees that remapped key.
+    static let toggleCardLock = Self(
+        "toggleCardLock",
+        initial: .init(.eight, modifiers: [.command, .control, .option, .shift])
+    )
 
     static let allCapso: [Self] = [
         .captureAllInOne, .captureArea, .captureFullscreen, .captureWindow, .captureText, .recordScreen,
         .recordFullscreen, .captureScrolling, .captureAreaToClipboard, .captureAreaAndShare,
         .captureAreaAndAnnotate, .captureAreaAndPin, .pinFromClipboard, .editClipboardImage, .screenshotHistory,
         .captureAndTranslate, .translateSelectedText, .translateTypedText, .selfTimerCapture, .captureLastArea, .togglePins,
-        .deleteLatestCapture,
+        .deleteLatestCapture, .toggleCardLock,
     ]
 }
 
@@ -134,6 +142,12 @@ struct ShortcutSettingsView: View {
                         name: .deleteLatestCapture,
                         showDivider: true,
                         help: "Move the newest capture card's file to the Trash and remove it from history"
+                    )
+                    shortcutRow(
+                        "Lock Capture Cards",
+                        name: .toggleCardLock,
+                        showDivider: true,
+                        help: "Keep the capture cards from closing on their own; press again to unlock"
                     )
                 }
             }

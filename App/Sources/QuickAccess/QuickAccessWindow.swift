@@ -24,6 +24,10 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     var onDismissedUnused: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
     var clipboardItem: CaptureCardClipboardItem?
+    /// Supplies a file for dragging this screenshot even when it was not
+    /// automatically copied to the clipboard.
+    var captureFileURLProvider: (() -> URL?)?
+    var captureFileURL: URL? { captureFileURLProvider?() ?? (try? clipboardItem?.fileURL()) }
     var onEvicted: (() -> Void)?
 
     func evictFromStack() {
@@ -36,6 +40,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     var onUploadSucceeded: ((String) -> Void)?
 
     private var autoDismissTimer: Timer?
+    private var isHovering = false
     private var alphaValueBeforeDrag: CGFloat?
     private var transitionWindow: QuickAccessTransitionWindow?
     private(set) var stackFrame: CGRect = .zero
@@ -106,7 +111,9 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         self.backgroundColor = .clear
         self.hasShadow = false
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        self.isMovableByWindowBackground = true
+        // Dragging the exposed card border gathers the entire stack. The
+        // thumbnail remains a separate drag source for one screenshot.
+        self.isMovableByWindowBackground = false
         self.animationBehavior = .utilityWindow
         self.hidesOnDeactivate = false
 
@@ -152,6 +159,16 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         self.contentView = hostingView
         self.contentView?.wantsLayer = true
         self.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
+        if let contentView = self.contentView {
+            let bounds = contentView.bounds
+            let pileGrip = PileGripView(
+                frame: bounds,
+                displayID: targetScreen.displayID,
+                excludedRect: CaptureCardStack.photoRect(of: CGRect(origin: .zero, size: bounds.size))
+            )
+            pileGrip.autoresizingMask = [.width, .height]
+            contentView.addSubview(pileGrip)
+        }
     }
 
     private static func targetLanguageDisplay(settings: AppSettings) -> String? {
@@ -167,9 +184,17 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         ignoresMouseEvents = true
     }
 
+    func beginPileDrag() {
+        hideDuringExternalDrag()
+    }
+
+    func endPileDrag(dropped: Bool) {
+        finishExternalDrag(dropped: dropped)
+    }
+
     private func finishExternalDrag(dropped: Bool) {
         guard !isClosing else { return }
-        if dropped && settings.quickAccessCloseAfterDrag {
+        if dropped && settings.quickAccessCloseAfterDrag && !CaptureCardStack.shared.isLocked {
             onClose?()
         } else {
             showAfterExternalDrag()
@@ -178,6 +203,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     /// Auto-close waits while the pointer is over the preview, then starts over.
     private func hoverChanged(_ hovering: Bool) {
+        isHovering = hovering
         guard !isClosing, alphaValueBeforeDrag == nil else { return }
         if hovering {
             stopAutoDismissTimer()
@@ -458,16 +484,26 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     private func scheduleAutoDismissTimerIfNeeded() {
         stopAutoDismissTimer()
-        guard !isClosing, alphaValueBeforeDrag == nil, settings.quickAccessAutoClose else { return }
+        guard !isClosing, alphaValueBeforeDrag == nil, settings.quickAccessAutoClose,
+              !CaptureCardStack.shared.isLocked else { return }
 
         autoDismissTimer = Timer.scheduledTimer(
             withTimeInterval: TimeInterval(settings.quickAccessAutoCloseInterval),
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.isClosing, self.alphaValueBeforeDrag == nil else { return }
+                guard let self, !self.isClosing, self.alphaValueBeforeDrag == nil,
+                      !CaptureCardStack.shared.isLocked else { return }
                 self.onClose?()
             }
+        }
+    }
+
+    func lockChanged() {
+        if CaptureCardStack.shared.isLocked {
+            stopAutoDismissTimer()
+        } else if !isClosing, alphaValueBeforeDrag == nil, !isHovering {
+            scheduleAutoDismissTimerIfNeeded()
         }
     }
 
