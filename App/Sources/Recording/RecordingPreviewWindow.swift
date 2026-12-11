@@ -24,9 +24,14 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
 
     private var autoDismissTimer: Timer?
     private var isClosing = false
+    private var isTrayHovered = false
     private var alphaBeforePileDrag: CGFloat?
     private let settings: AppSettings
     let stackScreen: NSScreen
+
+    private var shouldPauseAutoDismiss: Bool {
+        state.isHovering || isTrayHovered || alphaBeforePileDrag != nil || CaptureCardStack.shared.isLocked
+    }
 
     init(
         thumbnail: NSImage?,
@@ -88,6 +93,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         )
 
         let hostingView = HoverTrackingHostingView(rootView: view)
+        hostingView.wantsLayer = true
         hostingView.onHoverChanged = { [weak self] hovering in self?.hoverChanged(hovering) }
         self.contentView = hostingView
         let bounds = hostingView.bounds
@@ -95,6 +101,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
             frame: bounds,
             displayID: screen.displayID,
             excludedRect: CaptureCardStack.photoRect(of: CGRect(origin: .zero, size: bounds.size))
+                .insetBy(dx: CardTray.photoCutoutInsetX, dy: CardTray.photoCutoutInsetY)
         )
         pileGrip.autoresizingMask = [.width, .height]
         hostingView.addSubview(pileGrip)
@@ -126,16 +133,25 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         autoDismissTimer = nil
         // A hover-exit can arrive while the panel fades out; a timer started
         // then would close whichever preview is current by that time.
-        guard settings.quickAccessAutoClose, !isClosing,
-              !CaptureCardStack.shared.isLocked else { return }
+        guard settings.quickAccessAutoClose, !isClosing, !shouldPauseAutoDismiss else { return }
         autoDismissTimer = Timer.scheduledTimer(
             withTimeInterval: TimeInterval(settings.quickAccessAutoCloseInterval),
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
-                guard !CaptureCardStack.shared.isLocked else { return }
-                self?.onClose?()
+                guard let self, !self.isClosing, !self.shouldPauseAutoDismiss else { return }
+                self.onClose?()
             }
+        }
+    }
+
+    private func updateAutoDismissForPauseState() {
+        guard !isClosing else { return }
+        if shouldPauseAutoDismiss {
+            autoDismissTimer?.invalidate()
+            autoDismissTimer = nil
+        } else {
+            scheduleAutoDismiss()
         }
     }
 
@@ -170,6 +186,10 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         guard !isClosing, alphaBeforePileDrag == nil else { return }
         autoDismissTimer?.invalidate()
         autoDismissTimer = nil
+        if isTrayHovered {
+            isTrayHovered = false
+            resetTrayHoverTransform()
+        }
         alphaBeforePileDrag = alphaValue
         alphaValue = 0
         ignoresMouseEvents = true
@@ -184,33 +204,62 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         }
         alphaValue = alpha
         ignoresMouseEvents = false
-        scheduleAutoDismiss()
+        updateAutoDismissForPauseState()
+    }
+
+    func setTrayHovered(_ hovering: Bool) {
+        guard !isClosing else { return }
+        guard isTrayHovered != hovering else { return }
+        isTrayHovered = hovering
+        updateAutoDismissForPauseState()
+        animateTrayHoverTransform(hovered: hovering)
     }
 
     func lockChanged() {
-        if CaptureCardStack.shared.isLocked {
-            autoDismissTimer?.invalidate()
-            autoDismissTimer = nil
-        } else if !isClosing, !state.isHovering {
-            scheduleAutoDismiss()
+        updateAutoDismissForPauseState()
+    }
+
+    private func animateTrayHoverTransform(hovered: Bool) {
+        guard let layer = contentView?.layer,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let bounds = layer.bounds
+        let target: CATransform3D
+        if hovered {
+            let scale: CGFloat = 1.02
+            var t = CGAffineTransform(translationX: bounds.midX, y: bounds.midY)
+            t = t.scaledBy(x: scale, y: scale)
+            t = t.translatedBy(x: -bounds.midX, y: -bounds.midY)
+            target = CATransform3DMakeAffineTransform(t)
+        } else {
+            target = CATransform3DIdentity
         }
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = layer.presentation()?.transform ?? layer.transform
+        animation.toValue = target
+        animation.duration = hovered ? 0.18 : 0.22
+        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.transform = target
+        layer.add(animation, forKey: "trayHover")
+    }
+
+    private func resetTrayHoverTransform() {
+        guard let layer = contentView?.layer else { return }
+        layer.removeAnimation(forKey: "trayHover")
+        layer.transform = CATransform3DIdentity
     }
 
     /// Keep the preview up while the pointer is on it (to drag or click),
     /// and restart the full auto-close countdown once it leaves.
     private func hoverChanged(_ hovering: Bool) {
         state.isHovering = hovering
-        if hovering {
-            autoDismissTimer?.invalidate()
-            autoDismissTimer = nil
-        } else {
-            scheduleAutoDismiss()
-        }
+        updateAutoDismissForPauseState()
     }
 
     override func close() {
         guard !isClosing else { return }
         isClosing = true
+        isTrayHovered = false
+        resetTrayHoverTransform()
         CaptureCardStack.shared.remove(self)
         onDismissed?()
         autoDismissTimer?.invalidate()

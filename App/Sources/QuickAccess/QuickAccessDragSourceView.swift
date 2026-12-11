@@ -10,6 +10,8 @@ struct QuickAccessDragSourceView: NSViewRepresentable {
     let onDragStarted: () -> Void
     /// Called with `true` when the file was dropped somewhere, `false` when the drag was cancelled.
     let onDragEnded: (Bool) -> Void
+    /// Called on a single click that did not turn into a drag.
+    let onClick: (() -> Void)?
     /// Called on a double-click that did not turn into a drag. Lets the view
     /// cover a thumbnail without swallowing its double-click action.
     let onDoubleClick: (() -> Void)?
@@ -21,6 +23,7 @@ struct QuickAccessDragSourceView: NSViewRepresentable {
         dragImageProvider: @escaping () -> NSImage? = { nil },
         onDragStarted: @escaping () -> Void,
         onDragEnded: @escaping (Bool) -> Void,
+        onClick: (() -> Void)? = nil,
         onDoubleClick: (() -> Void)? = nil
     ) {
         self.thumbnail = thumbnail
@@ -29,6 +32,7 @@ struct QuickAccessDragSourceView: NSViewRepresentable {
         self.dragImageProvider = dragImageProvider
         self.onDragStarted = onDragStarted
         self.onDragEnded = onDragEnded
+        self.onClick = onClick
         self.onDoubleClick = onDoubleClick
     }
 
@@ -40,6 +44,7 @@ struct QuickAccessDragSourceView: NSViewRepresentable {
             dragImageProvider: dragImageProvider,
             onDragStarted: onDragStarted,
             onDragEnded: onDragEnded,
+            onClick: onClick,
             onDoubleClick: onDoubleClick
         )
     }
@@ -51,6 +56,7 @@ struct QuickAccessDragSourceView: NSViewRepresentable {
         nsView.dragImageProvider = dragImageProvider
         nsView.onDragStarted = onDragStarted
         nsView.onDragEnded = onDragEnded
+        nsView.onClick = onClick
         nsView.onDoubleClick = onDoubleClick
     }
 }
@@ -64,6 +70,7 @@ final class DragSourceNSView: NSView, NSDraggingSource {
     var dragImageProvider: () -> NSImage?
     var onDragStarted: () -> Void
     var onDragEnded: (Bool) -> Void
+    var onClick: (() -> Void)?
     var onDoubleClick: (() -> Void)?
 
     private var mouseDownEvent: NSEvent?
@@ -80,6 +87,7 @@ final class DragSourceNSView: NSView, NSDraggingSource {
         dragImageProvider: @escaping () -> NSImage?,
         onDragStarted: @escaping () -> Void,
         onDragEnded: @escaping (Bool) -> Void,
+        onClick: (() -> Void)? = nil,
         onDoubleClick: (() -> Void)? = nil
     ) {
         self.thumbnail = thumbnail
@@ -88,6 +96,7 @@ final class DragSourceNSView: NSView, NSDraggingSource {
         self.dragImageProvider = dragImageProvider
         self.onDragStarted = onDragStarted
         self.onDragEnded = onDragEnded
+        self.onClick = onClick
         self.onDoubleClick = onDoubleClick
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
@@ -119,7 +128,10 @@ final class DragSourceNSView: NSView, NSDraggingSource {
     override func mouseUp(with event: NSEvent) {
         let wasClick = mouseDownEvent != nil
         mouseDownEvent = nil
-        if wasClick, event.clickCount == 2 {
+        guard wasClick else { return }
+        if let onClick {
+            onClick()
+        } else if event.clickCount == 2 {
             onDoubleClick?()
         }
     }
