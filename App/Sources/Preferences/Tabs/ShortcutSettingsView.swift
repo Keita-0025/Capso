@@ -4,6 +4,25 @@ import AppKit
 import KeyboardShortcuts
 import SharedKit
 
+enum CardLockShortcutMigration {
+    private static let previousDefault = KeyboardShortcuts.Shortcut(.m, modifiers: [.command])
+    private static let currentDefault = KeyboardShortcuts.Shortcut(
+        .eight,
+        modifiers: [.command, .control, .option, .shift]
+    )
+
+    static func shortcutToMigrate(
+        currentShortcut: KeyboardShortcuts.Shortcut?,
+        legacyShortcut: KeyboardShortcuts.Shortcut?
+    ) -> KeyboardShortcuts.Shortcut? {
+        let currentIsDefault = currentShortcut == nil || currentShortcut == currentDefault
+        guard currentIsDefault,
+              let legacyShortcut,
+              legacyShortcut != previousDefault else { return nil }
+        return legacyShortcut
+    }
+}
+
 extension KeyboardShortcuts.Name {
     static let captureAllInOne = Self("captureAllInOne")
     static let captureArea = Self("captureArea", initial: .init(.one, modifiers: [.option, .shift]))
@@ -37,6 +56,7 @@ extension KeyboardShortcuts.Name {
     /// Throws away the newest capture card: its saved file goes to the
     /// Trash and its history entry is removed. Unbound by default.
     static let deleteLatestCapture = Self("deleteLatestCapture")
+    /// Keep this old shortcut name for migration; never register it as a hotkey.
     static let legacyToggleCardLockCommandM = Self("toggleCardLockCommandM")
     /// Locks the capture cards so none closes by itself, or unlocks them.
     /// Hyper-8 is the default because a Karabiner layer sends it for Left Command-M;

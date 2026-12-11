@@ -136,6 +136,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             UserDefaults.standard.set(true, forKey: migrationKey)
         }
 
+        if let legacyShortcut = KeyboardShortcuts.getShortcut(for: .legacyToggleCardLockCommandM) {
+            let currentShortcut = KeyboardShortcuts.getShortcut(for: .toggleCardLock)
+            if let shortcut = CardLockShortcutMigration.shortcutToMigrate(
+                currentShortcut: currentShortcut,
+                legacyShortcut: legacyShortcut
+            ) {
+                KeyboardShortcuts.setShortcut(shortcut, for: .toggleCardLock)
+            }
+            KeyboardShortcuts.setShortcut(nil, for: .legacyToggleCardLockCommandM)
+        }
+
         let translationMigrationKey = "captureAndTranslateShortcutMigratedToOptionShift"
         guard !UserDefaults.standard.bool(forKey: translationMigrationKey) else { return }
         let oldDefault = KeyboardShortcuts.Shortcut(.t, modifiers: [.command, .shift])
@@ -199,12 +210,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         KeyboardShortcuts.onKeyDown(for: .toggleCardLock) {
             CaptureCardStack.shared.toggleLock()
-        }
-        if let legacyShortcut = KeyboardShortcuts.getShortcut(for: .legacyToggleCardLockCommandM),
-           legacyShortcut != KeyboardShortcuts.getShortcut(for: .toggleCardLock) {
-            KeyboardShortcuts.onKeyDown(for: .legacyToggleCardLockCommandM) {
-                CaptureCardStack.shared.toggleLock()
-            }
         }
         KeyboardShortcuts.onKeyDown(for: .editClipboardImage) { [weak self] in
             self?.captureCoordinator?.editClipboardImage()
