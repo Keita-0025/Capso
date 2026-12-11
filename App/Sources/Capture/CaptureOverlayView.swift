@@ -34,8 +34,7 @@ final class CaptureOverlayView: NSView {
     var onSpaceToggle: (() -> Void)?
 
     private let settings: AppSettings
-    private let safeAreaTopInset: CGFloat
-    /// When true, preset features (badge, R-key, ratio lock) are disabled.
+    /// When true, preset features (R-key, ratio lock) are disabled.
     /// Used by OCR and Recording overlays which always use freeform selection.
     private let presetsDisabled: Bool
     /// Screenshot window capture supports Shift multi-select; recording keeps
@@ -109,12 +108,10 @@ final class CaptureOverlayView: NSView {
     init(
         frame: NSRect,
         settings: AppSettings,
-        safeAreaTopInset: CGFloat,
         presetsDisabled: Bool = false,
         allowsMultiWindowSelection: Bool = true
     ) {
         self.settings = settings
-        self.safeAreaTopInset = safeAreaTopInset
         // Presets are disabled when explicitly requested (OCR/Recording) or when
         // the user has turned off the feature in Settings.
         self.presetsDisabled = presetsDisabled || !settings.capturePresetsEnabled
@@ -375,8 +372,6 @@ final class CaptureOverlayView: NSView {
                     )
                     drawSelectionBox(fixedRect, in: context)
                 }
-                // Still draw badge even without a mouse location
-                drawPresetBadge(in: context)
             } else {
                 // Hovering a window highlights and outlines it,
                 // using the same visual language as the dedicated Window mode.
@@ -393,7 +388,6 @@ final class CaptureOverlayView: NSView {
                 }
                 // Freeform or aspect-ratio mode: the pointer light
                 glowPointThisDraw = currentMouseLocation
-                drawPresetBadge(in: context)
             }
         }
     }
@@ -460,64 +454,6 @@ final class CaptureOverlayView: NSView {
             context.stroke(rect)
         }
         context.restoreGState()
-    }
-
-    // MARK: - Preset Badge
-
-    /// Draw a centered badge at the top of the screen showing the active
-    /// preset and a hint to press R to change it.
-    private func drawPresetBadge(in context: CGContext) {
-        guard !presetsDisabled else { return }
-
-        let presetName = activePreset.displayName
-        let hintText = "   R to change"
-        let fullText = "\(presetName)\(hintText)"
-
-        let presetFont = NSFont.safeSystemFont(ofSize: 12, weight: .semibold)
-        let hintFont = NSFont.safeSystemFont(ofSize: 12, weight: .regular)
-
-        let presetAttrs: [NSAttributedString.Key: Any] = [
-            .font: presetFont,
-            .foregroundColor: NSColor.white
-        ]
-        let hintAttrs: [NSAttributedString.Key: Any] = [
-            .font: hintFont,
-            .foregroundColor: NSColor.white.withAlphaComponent(0.6)
-        ]
-
-        let presetStr = NSAttributedString(string: presetName, attributes: presetAttrs)
-        let hintStr = NSAttributedString(string: hintText, attributes: hintAttrs)
-        let combined = NSMutableAttributedString(attributedString: presetStr)
-        combined.append(hintStr)
-
-        let textSize = combined.size()
-        let hPadding: CGFloat = 14
-        let vPadding: CGFloat = 7
-        let badgeWidth = textSize.width + hPadding * 2
-        let badgeHeight = textSize.height + vPadding * 2
-
-        let badgeX = (bounds.width - badgeWidth) / 2
-        let badgeY = CaptureDisplayGeometry.presetBadgeY(
-            viewHeight: bounds.height,
-            badgeHeight: badgeHeight,
-            safeAreaTopInset: safeAreaTopInset
-        )
-
-        let bgRect = CGRect(x: badgeX, y: badgeY, width: badgeWidth, height: badgeHeight)
-        let pillRadius = badgeHeight / 2
-
-        // Dark pill background
-        context.saveGState()
-        context.setFillColor(NSColor.black.withAlphaComponent(0.75).cgColor)
-        let pillPath = CGPath(roundedRect: bgRect, cornerWidth: pillRadius, cornerHeight: pillRadius, transform: nil)
-        context.addPath(pillPath)
-        context.fillPath()
-        context.restoreGState()
-
-        // Draw text
-        let textX = badgeX + hPadding
-        let textY = badgeY + (badgeHeight - textSize.height) / 2
-        combined.draw(at: NSPoint(x: textX, y: textY))
     }
 
     private func drawWindowSelectionMode(in context: CGContext) {

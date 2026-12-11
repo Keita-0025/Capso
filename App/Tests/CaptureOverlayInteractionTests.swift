@@ -207,7 +207,6 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         let view = CaptureOverlayView(
             frame: NSRect(origin: .zero, size: screen.frame.size),
             settings: settings,
-            safeAreaTopInset: 0,
             presetsDisabled: true,
             allowsMultiWindowSelection: false
         )
@@ -228,8 +227,7 @@ final class CaptureOverlayInteractionTests: XCTestCase {
 
         let view = CaptureOverlayView(
             frame: NSRect(origin: .zero, size: NSSize(width: 100, height: 100)),
-            settings: settings,
-            safeAreaTopInset: 0
+            settings: settings
         )
         view.setMode(.windowSelection([]))
 
@@ -624,7 +622,6 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         let view = CaptureOverlayView(
             frame: frame,
             settings: settings,
-            safeAreaTopInset: 0,
             allowsMultiWindowSelection: allowsMultiWindowSelection
         )
         let hostWindow = NSWindow(

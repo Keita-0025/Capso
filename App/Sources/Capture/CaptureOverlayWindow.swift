@@ -83,7 +83,6 @@ final class CaptureOverlayWindow: NSPanel {
         overlayView = CaptureOverlayView(
             frame: NSRect(origin: .zero, size: screen.frame.size),
             settings: settings,
-            safeAreaTopInset: screen.safeAreaInsets.top,
             presetsDisabled: presetsDisabled,
             allowsMultiWindowSelection: allowsMultiWindowSelection
         )
