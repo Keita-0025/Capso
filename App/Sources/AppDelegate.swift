@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.captureCoordinator?.togglePinsVisibility()
         }
         KeyboardShortcuts.onKeyDown(for: .deleteLatestCapture) {
-            CaptureCardStack.shared.deleteNewest()
+            CaptureCardStack.shared.handleDeleteShortcut()
         }
         KeyboardShortcuts.onKeyDown(for: .toggleCardLock) {
             CaptureCardStack.shared.toggleLock()

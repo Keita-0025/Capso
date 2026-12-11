@@ -13,6 +13,21 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     private let captureFileURLProvider: () -> URL?
     var captureFileURL: URL? { captureFileURLProvider() ?? (try? clipboardItem?.fileURL()) }
 
+    private static let dismissalEdgeInset: CGFloat = 8
+
+    func setNextCloseDelay(_ delay: TimeInterval) {
+        nextCloseDelay = max(0, delay)
+    }
+
+    func dismissFromStack(after delay: TimeInterval) {
+        setNextCloseDelay(delay)
+        if let onClose {
+            onClose()
+        } else {
+            close()
+        }
+    }
+
     func evictFromStack() {
         close()
     }
@@ -23,6 +38,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     let state: RecordingPreviewState
 
     private var autoDismissTimer: Timer?
+    private var closeAnimationID = UUID()
+    private var nextCloseDelay: TimeInterval = 0
     private var isClosing = false
     private var isTrayHovered = false
     private var alphaBeforePileDrag: CGFloat?
@@ -256,20 +273,124 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     }
 
     override func close() {
+        let delay = nextCloseDelay
+        nextCloseDelay = 0
         guard !isClosing else { return }
         isClosing = true
         isTrayHovered = false
         resetTrayHoverTransform()
         CaptureCardStack.shared.remove(self)
+        ignoresMouseEvents = true
         onDismissed?()
         autoDismissTimer?.invalidate()
         autoDismissTimer = nil
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.2
-            self.animator().alphaValue = 0
-        }, completionHandler: {
+        let animationID = UUID()
+        closeAnimationID = animationID
+
+        guard isVisible, alphaValue > 0 else {
             super.close()
-        })
+            return
+        }
+
+        let position = settings.quickAccessPosition
+        let endFrame = dismissalEndFrame(for: position)
+        let runCloseAnimation: @MainActor () -> Void = { [weak self] in
+            guard let self, self.closeAnimationID == animationID else { return }
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let duration: TimeInterval = reduceMotion ? 0.18 : 0.26
+            let timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = duration
+                ctx.timingFunction = timing
+                if !reduceMotion {
+                    self.animateDismissalContent(for: position, duration: duration, timing: timing)
+                    self.animator().setFrame(endFrame, display: false)
+                }
+                self.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                guard let self, self.closeAnimationID == animationID else { return }
+                self.finishCloseAnimation()
+            })
+        }
+
+        if delay > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                runCloseAnimation()
+            }
+        } else {
+            runCloseAnimation()
+        }
+    }
+
+    private func finishCloseAnimation() {
+        super.close()
+    }
+
+    private func dismissalEndFrame(for position: QuickAccessPosition) -> NSRect {
+        let currentFrame = frame
+        var endFrame = currentFrame
+        let screenFrame = stackScreen.frame
+        switch position {
+        case .bottomLeft:
+            let distance = min(120, currentFrame.width * 0.42)
+            let availableDistance = max(0, currentFrame.minX - screenFrame.minX - Self.dismissalEdgeInset)
+            endFrame.origin.x -= min(distance, availableDistance)
+        case .bottomRight:
+            let distance = min(120, currentFrame.width * 0.42)
+            let availableDistance = max(0, screenFrame.maxX - Self.dismissalEdgeInset - currentFrame.maxX)
+            endFrame.origin.x += min(distance, availableDistance)
+        case .centerScreen:
+            let distance = min(80, currentFrame.height * 0.42)
+            let availableDistance = max(0, currentFrame.minY - screenFrame.minY - Self.dismissalEdgeInset)
+            endFrame.origin.y -= min(distance, availableDistance)
+        }
+        let size = NSSize(
+            width: min(endFrame.width, screenFrame.width),
+            height: min(endFrame.height, screenFrame.height)
+        )
+        return NSRect(
+            x: min(max(endFrame.minX, screenFrame.minX), screenFrame.maxX - size.width),
+            y: min(max(endFrame.minY, screenFrame.minY), screenFrame.maxY - size.height),
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    private func animateDismissalContent(
+        for position: QuickAccessPosition,
+        duration: TimeInterval,
+        timing: CAMediaTimingFunction
+    ) {
+        guard let layer = contentView?.layer else { return }
+
+        let bounds = layer.bounds
+        let dx: CGFloat
+        let dy: CGFloat
+        switch position {
+        case .bottomLeft:
+            dx = -44
+            dy = 0
+        case .bottomRight:
+            dx = 44
+            dy = 0
+        case .centerScreen:
+            dx = 0
+            dy = -28
+        }
+
+        let scale: CGFloat = 0.92
+        var transform = CGAffineTransform(translationX: bounds.midX + dx, y: bounds.midY + dy)
+        transform = transform.scaledBy(x: scale, y: scale)
+        transform = transform.translatedBy(x: -bounds.midX, y: -bounds.midY)
+
+        let finalTransform = CATransform3DMakeAffineTransform(transform)
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = layer.presentation()?.transform ?? layer.transform
+        animation.toValue = finalTransform
+        animation.duration = duration
+        animation.timingFunction = timing
+        layer.transform = finalTransform
+        layer.add(animation, forKey: "recordingDismissal")
     }
 }
 

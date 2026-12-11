@@ -41,6 +41,10 @@ protocol StackedCaptureCard: NSWindow {
     func endPileDrag(dropped: Bool)
     /// Pauses auto-close and gives subtle visual feedback while the tray frame is hovered.
     func setTrayHovered(_ hovering: Bool)
+    /// Sets a one-shot stagger delay consumed by the next `close()` animation.
+    func setNextCloseDelay(_ delay: TimeInterval)
+    /// Dismisses the card from the floating stack while keeping the capture in History.
+    func dismissFromStack(after delay: TimeInterval)
     func evictFromStack()
 }
 
@@ -51,14 +55,30 @@ protocol StackedCaptureCard: NSWindow {
 final class CaptureCardStack {
     static let shared = CaptureCardStack()
     private static let capacity = 5
+    /// Tight window for rapid double-press dismissal so deliberate two-card
+    /// deletes never accidentally clear the entire stack.
+    static let rapidDoubleTapInterval: TimeInterval = 0.24
+    /// Stagger between cards when multiple cards glide away together.
+    static let cascadeDismissStep: TimeInterval = 0.038
 
     /// Oldest first; the oldest sits at the bottom of its screen's pile.
     private var cards: [any StackedCaptureCard] = []
+    private struct ClipboardPublication {
+        let pasteboard: NSPasteboard
+        let changeCount: Int
+        let cardIDs: Set<ObjectIdentifier>
+        let isBatch: Bool
+    }
+
     /// True while the pile is locked: cards do not close by themselves or
-    /// after a successful external drag.
+    /// after a successful external drag or paste.
     private(set) var isLocked = false
-    private var clipboardBatch: (pasteboard: NSPasteboard, changeCount: Int)?
-    private var closingConfirmedCard: ObjectIdentifier?
+    private var activeClipboard: ClipboardPublication?
+    private var dismissingConfirmedCards: Set<ObjectIdentifier> = []
+    private var pasteWatchTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private var pasteKeyMonitor: Any?
+    private var isBatchRemoving = false
+    private var pendingDeleteWorkItem: DispatchWorkItem?
     private var pileDrag: (displayID: CGDirectDisplayID, cards: [any StackedCaptureCard], trail: DragTrail, dropGuard: DropGuard?, image: PileDragImage)?
     private var pileReturning = false
     /// Active tray/border grip views currently hovered, keyed by display.
@@ -76,6 +96,7 @@ final class CaptureCardStack {
     /// Puts `card` on top of the pile. The card itself is placed without
     /// animation, ready for its own entrance.
     func add(_ card: any StackedCaptureCard) {
+        cancelPendingDelete()
         cards.removeAll { $0 === card }
         if cards.count >= Self.capacity, let oldest = cards.first {
             remove(oldest)
@@ -102,8 +123,11 @@ final class CaptureCardStack {
     /// Takes `card` out of the pile and closes the gap it leaves.
     func remove(_ card: any StackedCaptureCard) {
         guard cards.contains(where: { $0 === card }) else { return }
+        let cardID = ObjectIdentifier(card)
         cards.removeAll { $0 === card }
+        pasteWatchTasks.removeValue(forKey: cardID)?.cancel()
         if cards.isEmpty {
+            cancelPendingDelete()
             // A card may be replaced in the same turn. Reset only if the pile
             // is still empty after queued capture work has had a chance to run.
             DispatchQueue.main.async { [weak self] in
@@ -111,11 +135,18 @@ final class CaptureCardStack {
                 self.isLocked = false
             }
         }
-        if closingConfirmedCard != ObjectIdentifier(card), let batch = clipboardBatch,
-           card.clipboardItem?.pasteboard.name == batch.pasteboard.name,
-           batch.changeCount == batch.pasteboard.changeCount {
-            publishClipboard(batch.pasteboard, newestItemAlreadyCopied: false)
+        if !dismissingConfirmedCards.contains(cardID),
+           let publication = activeClipboard,
+           publication.isBatch,
+           card.clipboardItem?.pasteboard.name == publication.pasteboard.name,
+           publication.changeCount == publication.pasteboard.changeCount {
+            publishClipboard(publication.pasteboard, newestItemAlreadyCopied: false)
+        } else if let publication = activeClipboard,
+                  !cards.contains(where: { publication.cardIDs.contains(ObjectIdentifier($0)) }) {
+            activeClipboard = nil
         }
+        updatePasteKeyMonitor()
+        guard !isBatchRemoving else { return }
         restack()
         // The frame lets go of the card's place as the pile closes up.
         updateTray(on: card.stackScreen, duration: 0.25, timing: CAMediaTimingFunction(name: .easeOut))
@@ -124,30 +155,58 @@ final class CaptureCardStack {
     /// Both screenshots and recordings use the stack's order. In a mixed
     /// paste, every capture must be a file so Chromium receives every item.
     func publishClipboard(_ pasteboard: NSPasteboard, newestItemAlreadyCopied: Bool = true) {
-        clipboardBatch = nil
+        activeClipboard = nil
         let items = cards.compactMap { card in
             card.clipboardItem.flatMap { item in
                 item.pasteboard.name == pasteboard.name ? (card, item) : nil
             }
         }
-        guard let (newestCard, newest) = items.last else { return }
+        guard let (newestCard, newest) = items.last else {
+            updatePasteKeyMonitor()
+            return
+        }
         if items.count > 1, let files = try? items.map({ try $0.1.fileURL() }),
            writeFiles(files, to: pasteboard) {
-            clipboardBatch = (pasteboard, pasteboard.changeCount)
+            activeClipboard = ClipboardPublication(
+                pasteboard: pasteboard,
+                changeCount: pasteboard.changeCount,
+                cardIDs: Set(items.map { ObjectIdentifier($0.0) }),
+                isBatch: true
+            )
             for ((card, item), file) in zip(items, files) {
                 watchPaste(of: card, item: item, file: file)
             }
+            updatePasteKeyMonitor()
             return
         }
 
         // A lone screenshot retains the user's image clipboard format.
         if let copyImage = newest.copyImage {
-            guard (items.count == 1 && newestItemAlreadyCopied) || copyImage() else { return }
+            guard (items.count == 1 && newestItemAlreadyCopied) || copyImage() else {
+                updatePasteKeyMonitor()
+                return
+            }
+            activeClipboard = ClipboardPublication(
+                pasteboard: pasteboard,
+                changeCount: pasteboard.changeCount,
+                cardIDs: [ObjectIdentifier(newestCard)],
+                isBatch: false
+            )
             watchPaste(of: newestCard, item: newest)
         } else if let file = try? newest.fileURL() {
-            guard (items.count == 1 && newestItemAlreadyCopied) || writeFiles([file], to: pasteboard) else { return }
+            guard (items.count == 1 && newestItemAlreadyCopied) || writeFiles([file], to: pasteboard) else {
+                updatePasteKeyMonitor()
+                return
+            }
+            activeClipboard = ClipboardPublication(
+                pasteboard: pasteboard,
+                changeCount: pasteboard.changeCount,
+                cardIDs: [ObjectIdentifier(newestCard)],
+                isBatch: false
+            )
             watchPaste(of: newestCard, item: newest, file: file)
         }
+        updatePasteKeyMonitor()
     }
 
     private func writeFiles(_ files: [URL], to pasteboard: NSPasteboard) -> Bool {
@@ -160,22 +219,181 @@ final class CaptureCardStack {
         item: CaptureCardClipboardItem,
         file: URL? = nil
     ) {
+        let cardID = ObjectIdentifier(card)
+        pasteWatchTasks.removeValue(forKey: cardID)?.cancel()
         guard item.shouldCloseAfterPaste(),
               let receipt = QuickAccessPasteReceipt(
                   pasteboard: item.pasteboard,
                   recordingURL: item.copyImage == nil ? file : nil,
                   imageFileURL: item.copyImage != nil ? file : nil
               ) else { return }
-        Task { [weak self, weak card] in
+        pasteWatchTasks[cardID] = Task { [weak self, weak card] in
             guard await receipt.waitForConfirmation(while: {
                 guard let self, let card else { return false }
                 return item.shouldCloseAfterPaste() && self.cards.contains { $0 === card }
-            }), let self, let card else { return }
+            }), !Task.isCancelled, let self, let card, !self.isLocked else { return }
+            self.pasteWatchTasks.removeValue(forKey: cardID)
             // Another attachment from the same paste may still be uploading.
-            self.closingConfirmedCard = ObjectIdentifier(card)
-            defer { self.closingConfirmedCard = nil }
+            self.dismissingConfirmedCards.insert(cardID)
+            defer { self.dismissingConfirmedCards.remove(cardID) }
             item.onConfirmedPaste()
         }
+    }
+
+    /// True for a plain ⌘V key-down event (ignoring ⇧⌘V clipboard managers and key repeats).
+    static func isPasteShortcut(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, !event.isARepeat else { return false }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard modifiers == .command else { return false }
+        if event.charactersIgnoringModifiers?.lowercased() == "v" {
+            return true
+        }
+        // Non-Latin input sources (e.g. Japanese Kana) may report non-ASCII characters;
+        // fall back to physical ANSI V (keyCode 9) only when no ASCII character matched.
+        if let chars = event.charactersIgnoringModifiers,
+           !chars.isEmpty,
+           chars.unicodeScalars.allSatisfy({ !$0.isASCII }),
+           event.keyCode == 9 {
+            return true
+        }
+        return false
+    }
+
+    /// Dismisses the cards currently represented on the clipboard when a global ⌘V
+    /// lands in another app. Captures stay in History and the clipboard stays untouched.
+    @discardableResult
+    func handlePasteShortcut(_ event: NSEvent) -> Bool {
+        guard Self.isPasteShortcut(event) else { return false }
+        return dismissPublishedClipboardCardsIfUnchanged()
+    }
+
+    @discardableResult
+    func dismissPublishedClipboardCardsIfUnchanged() -> Bool {
+        guard !isLocked, pileDrag == nil, let publication = activeClipboard else { return false }
+        guard publication.pasteboard.changeCount == publication.changeCount else {
+            activeClipboard = nil
+            updatePasteKeyMonitor()
+            return false
+        }
+        let targets = cards.filter { card in
+            publication.cardIDs.contains(ObjectIdentifier(card))
+                && card.clipboardItem?.shouldCloseAfterPaste() == true
+        }
+        guard !targets.isEmpty else { return false }
+
+        cancelPendingDelete()
+        dismissCards(targets) { card, delay in
+            card.setNextCloseDelay(delay)
+            card.clipboardItem?.onConfirmedPaste()
+        }
+        return true
+    }
+
+    /// Dismisses every visible capture card from the floating stack while
+    /// keeping every capture in History. Cards leave in a brief top-to-bottom
+    /// cascade so the pile clears naturally.
+    @discardableResult
+    func dismissAll() -> Bool {
+        cancelPendingDelete()
+        guard !cards.isEmpty, pileDrag == nil else { return false }
+        let targets = cards
+        dismissCards(targets) { card, delay in
+            card.dismissFromStack(after: delay)
+        }
+        return true
+    }
+
+    private func dismissCards(
+        _ targets: [any StackedCaptureCard],
+        close: (any StackedCaptureCard, TimeInterval) -> Void
+    ) {
+        // Clear activeClipboard before closing cards so remove(_:) never
+        // overwrites the clipboard while a receiving app reads a paste.
+        activeClipboard = nil
+        updatePasteKeyMonitor()
+        for card in targets {
+            pasteWatchTasks.removeValue(forKey: ObjectIdentifier(card))?.cancel()
+        }
+
+        let targetIDs = Set(targets.map(ObjectIdentifier.init))
+        let affectedScreens = Array(Dictionary(
+            targets.map { ($0.stackScreen.displayID, $0.stackScreen) },
+            uniquingKeysWith: { first, _ in first }
+        ).values)
+
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let step: TimeInterval = reduceMotion ? 0 : Self.cascadeDismissStep
+        let cascadeSpan = step * Double(max(0, targets.count - 1))
+
+        dismissingConfirmedCards.formUnion(targetIDs)
+        isBatchRemoving = true
+        defer {
+            isBatchRemoving = false
+            dismissingConfirmedCards.subtract(targetIDs)
+            restack()
+            let trayDuration = 0.26 + cascadeSpan
+            for screen in affectedScreens {
+                updateTray(on: screen, duration: trayDuration, timing: CAMediaTimingFunction(name: .easeOut))
+            }
+        }
+
+        // Top card glides out first, cascading smoothly down the stack.
+        for (offset, card) in targets.reversed().enumerated() {
+            close(card, TimeInterval(offset) * step)
+        }
+    }
+
+    private func updatePasteKeyMonitor() {
+        let shouldWatch = activeClipboard.map { publication in
+            publication.pasteboard.name == .general && cards.contains { card in
+                publication.cardIDs.contains(ObjectIdentifier(card))
+                    && card.clipboardItem?.shouldCloseAfterPaste() == true
+            }
+        } ?? false
+
+        if shouldWatch {
+            guard pasteKeyMonitor == nil else { return }
+            pasteKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard Self.isPasteShortcut(event) else { return }
+                Task { @MainActor [weak self] in
+                    self?.handlePasteShortcut(event)
+                }
+            }
+        } else if let monitor = pasteKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+            pasteKeyMonitor = nil
+        }
+    }
+
+    /// Handles a press of the delete-latest shortcut:
+    /// - Single press (or spaced presses): after `doubleTapInterval`, deletes
+    ///   the newest card to the Trash and removes it from History.
+    /// - Rapid double-press within `doubleTapInterval`: cancels the pending
+    ///   Trash deletion and smoothly dismisses every visible card to History.
+    @discardableResult
+    func handleDeleteShortcut(doubleTapInterval: TimeInterval = rapidDoubleTapInterval) -> Bool {
+        guard !cards.isEmpty, pileDrag == nil else {
+            cancelPendingDelete()
+            return false
+        }
+        if let pending = pendingDeleteWorkItem {
+            pending.cancel()
+            pendingDeleteWorkItem = nil
+            return dismissAll()
+        }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingDeleteWorkItem = nil
+            self.deleteNewest()
+        }
+        pendingDeleteWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapInterval, execute: work)
+        return true
+    }
+
+    func cancelPendingDelete() {
+        pendingDeleteWorkItem?.cancel()
+        pendingDeleteWorkItem = nil
     }
 
     /// Deletes the capture on top of the pile: the newest card on any screen.
@@ -400,7 +618,7 @@ final class CaptureCardStack {
             .filter { $0.stackScreen.displayID == id }
             .map { (id: ObjectIdentifier($0), rect: Self.photoRect(of: $0.stackFrame.isEmpty ? $0.frame : $0.stackFrame)) }
         guard let first = photos.first?.rect else {
-            trays[id]?.close { [weak self] in self?.trays[id] = nil }
+            trays[id]?.close(duration: duration) { [weak self] in self?.trays[id] = nil }
             return
         }
         let union = photos.dropFirst().reduce(first) { $0.union($1.rect) }

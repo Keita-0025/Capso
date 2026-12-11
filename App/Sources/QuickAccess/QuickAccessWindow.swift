@@ -30,6 +30,19 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     var captureFileURL: URL? { captureFileURLProvider?() ?? (try? clipboardItem?.fileURL()) }
     var onEvicted: (() -> Void)?
 
+    func setNextCloseDelay(_ delay: TimeInterval) {
+        nextCloseDelay = max(0, delay)
+    }
+
+    func dismissFromStack(after delay: TimeInterval) {
+        setNextCloseDelay(delay)
+        if let onClose {
+            onClose()
+        } else {
+            close()
+        }
+    }
+
     func evictFromStack() {
         onEvicted?()
         slideOffLeftAndClose()
@@ -51,6 +64,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     private var transitionWindow: QuickAccessTransitionWindow?
     private(set) var stackFrame: CGRect = .zero
     private var closeAnimationID = UUID()
+    private var nextCloseDelay: TimeInterval = 0
     private var isClosing = false
     private var anchoredPosition: QuickAccessPosition
     private let settings: AppSettings
@@ -390,6 +404,8 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     }
 
     override func close() {
+        let delay = nextCloseDelay
+        nextCloseDelay = 0
         guard !isClosing else { return }
         isClosing = true
         isTrayHovered = false
@@ -427,16 +443,32 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
             return
         }
 
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.3
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            self.animateDismissalContent(for: self.anchoredPosition, duration: ctx.duration)
-            self.animator().setFrame(endFrame, display: false)
-            self.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
+        let runCloseAnimation: @MainActor () -> Void = { [weak self] in
             guard let self, self.closeAnimationID == animationID else { return }
-            self.finishCloseAnimation()
-        })
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let duration: TimeInterval = reduceMotion ? 0.18 : 0.26
+            let timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = duration
+                ctx.timingFunction = timing
+                if !reduceMotion {
+                    self.animateDismissalContent(for: self.anchoredPosition, duration: duration, timing: timing)
+                    self.animator().setFrame(endFrame, display: false)
+                }
+                self.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                guard let self, self.closeAnimationID == animationID else { return }
+                self.finishCloseAnimation()
+            })
+        }
+
+        if delay > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                runCloseAnimation()
+            }
+        } else {
+            runCloseAnimation()
+        }
     }
 
     private func finishCloseAnimation() {
@@ -456,25 +488,40 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         )
     }
 
-    private func animateDismissalContent(for position: QuickAccessPosition, duration: TimeInterval) {
+    private func animateDismissalContent(
+        for position: QuickAccessPosition,
+        duration: TimeInterval,
+        timing: CAMediaTimingFunction
+    ) {
         guard let layer = contentView?.layer else { return }
 
-        let transform: CGAffineTransform
+        let bounds = layer.bounds
+        let dx: CGFloat
+        let dy: CGFloat
         switch position {
         case .bottomLeft:
-            transform = CGAffineTransform(translationX: -32, y: 0).scaledBy(x: 0.78, y: 1)
+            dx = -44
+            dy = 0
         case .bottomRight:
-            transform = CGAffineTransform(translationX: 32, y: 0).scaledBy(x: 0.78, y: 1)
+            dx = 44
+            dy = 0
         case .centerScreen:
-            transform = CGAffineTransform(translationX: 0, y: -24).scaledBy(x: 1, y: 0.75)
+            dx = 0
+            dy = -28
         }
+
+        // Uniform centered shrink paired with a gentle glide toward the anchored edge.
+        let scale: CGFloat = 0.92
+        var transform = CGAffineTransform(translationX: bounds.midX + dx, y: bounds.midY + dy)
+        transform = transform.scaledBy(x: scale, y: scale)
+        transform = transform.translatedBy(x: -bounds.midX, y: -bounds.midY)
 
         let finalTransform = CATransform3DMakeAffineTransform(transform)
         let animation = CABasicAnimation(keyPath: "transform")
         animation.fromValue = layer.presentation()?.transform ?? layer.transform
         animation.toValue = finalTransform
         animation.duration = duration
-        animation.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        animation.timingFunction = timing
         layer.transform = finalTransform
         layer.add(animation, forKey: "quickAccessDismissal")
     }
