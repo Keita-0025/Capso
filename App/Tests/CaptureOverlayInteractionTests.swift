@@ -291,6 +291,41 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         XCTAssertEqual(view.selectionRect, CGRect(x: 100, y: 100, width: 0, height: 0))
     }
 
+    func testPlainTapInAreaModeCancelsOverlay() throws {
+        let (settings, defaultsSuiteName) = makeSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
+
+        let view = makeAreaOverlayView(settings: settings)
+        var cancellationCount = 0
+        var completedRect: CGRect?
+        view.onCancel = { cancellationCount += 1 }
+        view.onSelectionComplete = { completedRect = $0 }
+
+        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 180, y: 140)))
+        view.mouseUp(with: try makeMouseEvent(.leftMouseUp, at: NSPoint(x: 180, y: 140)))
+
+        XCTAssertEqual(cancellationCount, 1)
+        XCTAssertNil(completedRect)
+    }
+
+    func testThinDragInAreaModeDoesNotCancelOverlay() throws {
+        let (settings, defaultsSuiteName) = makeSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
+
+        let view = makeAreaOverlayView(settings: settings)
+        var cancellationCount = 0
+        var completedRect: CGRect?
+        view.onCancel = { cancellationCount += 1 }
+        view.onSelectionComplete = { completedRect = $0 }
+
+        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 180, y: 140)))
+        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 260, y: 142)))
+        view.mouseUp(with: try makeMouseEvent(.leftMouseUp, at: NSPoint(x: 260, y: 142)))
+
+        XCTAssertEqual(cancellationCount, 0)
+        XCTAssertNil(completedRect)
+    }
+
     func testFlagsMonitorPathAppliesSquareLockWhenViewIsNotFirstResponder() throws {
         let (settings, defaultsSuiteName) = makeSettings()
         defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
