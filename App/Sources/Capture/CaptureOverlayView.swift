@@ -35,7 +35,7 @@ final class CaptureOverlayView: NSView {
 
     private let settings: AppSettings
     private let safeAreaTopInset: CGFloat
-    /// When true, preset features (badge, R-key, right-click menu, ratio lock) are disabled.
+    /// When true, preset features (badge, R-key, ratio lock) are disabled.
     /// Used by OCR and Recording overlays which always use freeform selection.
     private let presetsDisabled: Bool
     /// Screenshot window capture supports Shift multi-select; recording keeps
@@ -62,7 +62,7 @@ final class CaptureOverlayView: NSView {
     private var glowPointThisDraw: NSPoint?
 
     /// The currently active capture preset. Starts from settings and can be
-    /// changed at runtime via R-key cycling or the right-click context menu.
+    /// changed at runtime via R-key cycling.
     private var activePreset: CapturePreset
 
     // Window selection state
@@ -102,11 +102,6 @@ final class CaptureOverlayView: NSView {
     private let dimensionFont = NSFont.safeMonospacedSystemFont(ofSize: 12, weight: .medium)
     private let dimensionBgColor = NSColor.black.withAlphaComponent(0.7)
     private let dimensionTextColor = NSColor.white
-
-    // MARK: - Context menu
-
-    /// Maps NSMenuItem tag values to presets for the right-click menu.
-    private var presetMenuMap: [Int: CapturePreset] = [:]
 
     nonisolated(unsafe) private var presetObserver: Any?
     nonisolated(unsafe) private var multiWindowSelectionObserver: Any?
@@ -1042,10 +1037,6 @@ final class CaptureOverlayView: NSView {
         case .area:
             if isDragging {
                 cancelCurrentSelection()
-            } else if !presetsDisabled {
-                // Show preset picker instead of cancelling
-                let loc = convert(event.locationInWindow, from: nil)
-                showPresetMenu(at: loc)
             } else {
                 cancelOverlay()
             }
@@ -1237,124 +1228,5 @@ final class CaptureOverlayView: NSView {
     private func cancelOverlay() {
         restoreCursorIfNeeded()
         onCancel?()
-    }
-
-    // MARK: - Right-click Preset Menu
-
-    private func showPresetMenu(at location: NSPoint) {
-        let menu = NSMenu(title: "")
-        presetMenuMap.removeAll()
-        var tagCounter = 1
-
-        let presets = settings.visiblePresets
-
-        // Collect visible ratios (freeform + aspect ratios) and fixed sizes
-        let ratioPresets = presets.filter {
-            if case .fixedSize = $0 { return false }
-            return true
-        }
-        let fixedPresets = presets.filter {
-            if case .fixedSize = $0 { return true }
-            return false
-        }
-
-        // --- Aspect Ratios section ---
-        if !ratioPresets.isEmpty {
-            let ratioHeader = makeHeaderItem(String(localized: "ASPECT RATIOS"))
-            menu.addItem(ratioHeader)
-
-            for preset in ratioPresets {
-                let item = NSMenuItem(
-                    title: preset.displayName,
-                    action: #selector(presetMenuItemSelected(_:)),
-                    keyEquivalent: ""
-                )
-                item.target = self
-                item.tag = tagCounter
-                if preset == activePreset {
-                    item.state = .on
-                }
-                presetMenuMap[tagCounter] = preset
-                tagCounter += 1
-                menu.addItem(item)
-            }
-        }
-
-        // --- Fixed Sizes section ---
-        if !fixedPresets.isEmpty {
-            menu.addItem(.separator())
-            let fixedHeader = makeHeaderItem(String(localized: "FIXED SIZES"))
-            menu.addItem(fixedHeader)
-
-            for preset in fixedPresets {
-                let item = NSMenuItem(
-                    title: preset.displayName,
-                    action: #selector(presetMenuItemSelected(_:)),
-                    keyEquivalent: ""
-                )
-                item.target = self
-                item.tag = tagCounter
-                if preset == activePreset {
-                    item.state = .on
-                }
-                presetMenuMap[tagCounter] = preset
-                tagCounter += 1
-                menu.addItem(item)
-            }
-        }
-
-        menu.addItem(.separator())
-        let manageItem = NSMenuItem(
-            title: String(localized: "Manage Presets\u{2026}"),
-            action: #selector(openPresetSettings),
-            keyEquivalent: ""
-        )
-        manageItem.target = self
-        menu.addItem(manageItem)
-
-        menu.popUp(positioning: nil, at: location, in: self)
-    }
-
-    /// Create a non-interactive section header menu item.
-    private func makeHeaderItem(_ title: String) -> NSMenuItem {
-        let font = NSFont.safeSystemFont(ofSize: 10, weight: .semibold)
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: NSColor.secondaryLabelColor
-        ]
-        let attributed = NSAttributedString(string: title.uppercased(), attributes: attrs)
-        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        item.attributedTitle = attributed
-        item.isEnabled = false
-        return item
-    }
-
-    @objc private func presetMenuItemSelected(_ sender: NSMenuItem) {
-        guard let preset = presetMenuMap[sender.tag] else { return }
-        activePreset = preset
-        settings.capturePreset = preset
-
-        // Update cursor visibility after preset change
-        if activePreset.isFixedSize {
-            restoreCursorIfNeeded()
-        } else if !cursorHidden {
-            NSCursor.hide()
-            cursorHidden = true
-        }
-
-        setNeedsDisplay(bounds)
-        display()
-
-        // Notify other overlay views (multi-screen) to sync their preset
-        NotificationCenter.default.post(name: .capturePresetChanged, object: self)
-    }
-
-    @objc private func openPresetSettings() {
-        // Cancel the overlay first so Settings isn't hidden behind the .screenSaver level window
-        cancelOverlay()
-        // Delay slightly to let the overlay dismiss before opening Settings
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            NotificationCenter.default.post(name: .openScreenshotSettings, object: nil)
-        }
     }
 }

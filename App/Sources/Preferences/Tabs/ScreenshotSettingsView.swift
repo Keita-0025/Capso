@@ -210,7 +210,6 @@ struct ScreenshotSettingsView: View {
                 if viewModel.capturePresetsEnabled {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("Press **R** to cycle presets during area capture", systemImage: "keyboard")
-                        Label("**Right-click** to open the preset picker", systemImage: "cursorarrow.click.2")
                         Label("**Shift + R** to cycle in reverse", systemImage: "arrow.left.arrow.right")
                     }
                     .font(.system(size: 11))
