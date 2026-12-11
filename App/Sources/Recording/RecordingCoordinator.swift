@@ -116,10 +116,14 @@ final class RecordingCoordinator {
     private var currentCameraEnabled = false
     private var currentMicEnabled = false
     private var currentSystemAudioEnabled = false
+    @ObservationIgnored private var cameraDeviceRefreshTask: Task<Void, Never>?
 
     init(settings: AppSettings) {
         self.settings = settings
-        cameraManager.refreshDevices()
+        let cameraManager = self.cameraManager
+        cameraDeviceRefreshTask = Task.detached(priority: .utility) {
+            await cameraManager.refreshDevices()
+        }
         recorder.onStreamInterrupted = { [weak self] error in
             self?.handleRecordingInterrupted(error: error)
         }
@@ -541,6 +545,9 @@ final class RecordingCoordinator {
             onCameraToggled: { [weak self] enabled, deviceID in
                 guard let self else { return false }
                 if enabled {
+                    if let cameraDeviceRefreshTask = self.cameraDeviceRefreshTask {
+                        await cameraDeviceRefreshTask.value
+                    }
                     if let deviceID {
                         self.cameraManager.selectedDeviceID = deviceID
                     }
