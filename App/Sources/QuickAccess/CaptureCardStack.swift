@@ -77,6 +77,8 @@ final class CaptureCardStack {
     private var dismissingConfirmedCards: Set<ObjectIdentifier> = []
     private var pasteWatchTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var pasteKeyMonitor: Any?
+    private var pasteEventTap: CFMachPort?
+    private var pasteEventTapSource: CFRunLoopSource?
     private var isBatchRemoving = false
     private var pendingDeleteWorkItem: DispatchWorkItem?
     private var pileDrag: (displayID: CGDirectDisplayID, cards: [any StackedCaptureCard], trail: DragTrail, dropGuard: DropGuard?, image: PileDragImage)?
@@ -245,14 +247,14 @@ final class CaptureCardStack {
         guard event.type == .keyDown, !event.isARepeat else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         guard modifiers == .command else { return false }
-        if event.charactersIgnoringModifiers?.lowercased() == "v" {
+        let chars = event.charactersIgnoringModifiers ?? ""
+        if chars.lowercased() == "v" {
             return true
         }
-        // Non-Latin input sources (e.g. Japanese Kana) may report non-ASCII characters;
-        // fall back to physical ANSI V (keyCode 9) only when no ASCII character matched.
-        if let chars = event.charactersIgnoringModifiers,
-           !chars.isEmpty,
-           chars.unicodeScalars.allSatisfy({ !$0.isASCII }),
+        // Non-Latin input sources (e.g. Japanese Kana) or synthetic events with empty
+        // characters may not yield "v"; fall back to physical ANSI V (keyCode 9)
+        // only when no ASCII character matched.
+        if (chars.isEmpty || chars.unicodeScalars.allSatisfy({ !$0.isASCII })),
            event.keyCode == 9 {
             return true
         }
@@ -352,16 +354,90 @@ final class CaptureCardStack {
         } ?? false
 
         if shouldWatch {
-            guard pasteKeyMonitor == nil else { return }
-            pasteKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard Self.isPasteShortcut(event) else { return }
-                Task { @MainActor [weak self] in
-                    self?.handlePasteShortcut(event)
+            if pasteKeyMonitor == nil {
+                pasteKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                    guard Self.isPasteShortcut(event) else { return }
+                    Task { @MainActor [weak self] in
+                        self?.handlePasteShortcut(event)
+                    }
                 }
             }
-        } else if let monitor = pasteKeyMonitor {
-            NSEvent.removeMonitor(monitor)
-            pasteKeyMonitor = nil
+            installPasteEventTapIfPermitted()
+        } else {
+            if let monitor = pasteKeyMonitor {
+                NSEvent.removeMonitor(monitor)
+                pasteKeyMonitor = nil
+            }
+            removePasteEventTap()
+        }
+    }
+
+    /// Listen-only session tap so ⌘V detection works with either Input Monitoring
+    /// or Accessibility permission (global NSEvent monitors require Accessibility
+    /// on newer macOS releases, whereas a listen-only tap also works with Input Monitoring).
+    private func installPasteEventTapIfPermitted() {
+        guard pasteEventTap == nil,
+              CGPreflightListenEventAccess() || AXIsProcessTrusted() else { return }
+        let refcon = Unmanaged.passUnretained(self).toOpaque()
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .listenOnly,
+            eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue),
+            callback: { _, type, event, refcon in
+                guard let refcon else { return Unmanaged.passUnretained(event) }
+                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    let stack = Unmanaged<CaptureCardStack>.fromOpaque(refcon).takeUnretainedValue()
+                    MainActor.assumeIsolated {
+                        if let tap = stack.pasteEventTap {
+                            CGEvent.tapEnable(tap: tap, enable: true)
+                        }
+                    }
+                    return Unmanaged.passUnretained(event)
+                }
+                guard type == .keyDown,
+                      event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else {
+                    return Unmanaged.passUnretained(event)
+                }
+                let flags = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
+                guard flags == .maskCommand else {
+                    return Unmanaged.passUnretained(event)
+                }
+                let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+                if let nsEvent = NSEvent(cgEvent: event) {
+                    if CaptureCardStack.isPasteShortcut(nsEvent) {
+                        Task { @MainActor in
+                            guard !NSApp.isActive else { return }
+                            CaptureCardStack.shared.handlePasteShortcut(nsEvent)
+                        }
+                    }
+                } else if keyCode == 9 {
+                    Task { @MainActor in
+                        guard !NSApp.isActive else { return }
+                        CaptureCardStack.shared.dismissPublishedClipboardCardsIfUnchanged()
+                    }
+                }
+                return Unmanaged.passUnretained(event)
+            },
+            userInfo: refcon
+        ) else { return }
+
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        pasteEventTap = tap
+        pasteEventTapSource = source
+    }
+
+    private func removePasteEventTap() {
+        if let tap = pasteEventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+            pasteEventTap = nil
+        }
+        if let source = pasteEventTapSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            pasteEventTapSource = nil
         }
     }
 

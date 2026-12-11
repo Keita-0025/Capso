@@ -565,6 +565,8 @@ final class ScreenshotClipboardContentTests: XCTestCase {
     func testIsPasteShortcutMatchesOnlyPlainCommandV() throws {
         XCTAssertTrue(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])))
         XCTAssertTrue(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "ひ", keyCode: 9, modifiers: [.command])))
+        XCTAssertTrue(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "", keyCode: 9, modifiers: [.command])))
+        XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: ".", keyCode: 9, modifiers: [.command])))
         XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command, .shift])))
         XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "c", keyCode: 8, modifiers: [.command])))
         XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [])))
