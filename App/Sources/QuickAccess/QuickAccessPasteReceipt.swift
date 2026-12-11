@@ -70,8 +70,6 @@ struct QuickAccessPasteReceipt {
         let offeredAt: Double
     }
 
-    private let pasteboard: NSPasteboard
-    private let changeCount: Int
     private let offeredAt: Double
     private let content: Content
     private let receiptDirectory: URL
@@ -83,7 +81,6 @@ struct QuickAccessPasteReceipt {
         receiptDirectory: URL = URL.applicationSupportDirectory
             .appending(path: "com.awesomemacapps.capso/PasteReceipts", directoryHint: .isDirectory)
     ) {
-        let count = pasteboard.changeCount
         if let fileURL = imageFileURL ?? recordingURL {
             let clipboardFiles = pasteboard.pasteboardItems?.compactMap { item in
                 item.string(forType: .fileURL).flatMap(URL.init(string:))?.standardizedFileURL
@@ -95,10 +92,7 @@ struct QuickAccessPasteReceipt {
             guard let data = imageTypes.lazy.compactMap({ pasteboard.data(forType: $0) }).first else { return nil }
             content = .data(data)
         }
-        guard count == pasteboard.changeCount else { return nil }
-        self.pasteboard = pasteboard
         self.receiptDirectory = receiptDirectory
-        changeCount = count
         offeredAt = Date().timeIntervalSince1970 * 1_000
     }
 
@@ -106,7 +100,7 @@ struct QuickAccessPasteReceipt {
         let hashing = Task.detached(priority: .utility) { [content] in try content.digests() }
         defer { hashing.cancel() }
         guard let digests = try? await hashing.value else { return false }
-        guard shouldContinue(), pasteboard.changeCount == changeCount else { return false }
+        guard shouldContinue() else { return false }
         let offer = Offer(nonce: UUID(), offeredAt: offeredAt)
         let offerURLs = Set(digests).map { receiptDirectory.appending(path: "\($0).offer") }
         let receiptURL = receiptDirectory.appending(path: "\(offer.nonce.uuidString).json")
@@ -131,15 +125,19 @@ struct QuickAccessPasteReceipt {
             return false
         }
         let deadline = ContinuousClock.now + .seconds(120)
-        while !Task.isCancelled, ContinuousClock.now < deadline,
-              shouldContinue(), pasteboard.changeCount == changeCount {
-            if let data = try? Data(contentsOf: receiptURL), data.count < 1_024,
+        // Background clipboard utilities (such as ClipGuard adding TransientType or
+        // temporarily borrowing/restoring the clipboard for voice dictation) bump
+        // NSPasteboard.changeCount without invalidating our capture offer. The card
+        // stack cancels this task as soon as the card closes or is republished.
+        while !Task.isCancelled, ContinuousClock.now < deadline, shouldContinue() {
+            if FileManager.default.fileExists(atPath: receiptURL.path),
+               let data = try? Data(contentsOf: receiptURL), data.count < 1_024,
                let receipt = try? JSONDecoder().decode(Receipt.self, from: data),
                Self.matches(receipt, nonce: offer.nonce, offeredAt: offeredAt,
                             now: Date().timeIntervalSince1970 * 1_000) {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(80))
         }
         return false
     }

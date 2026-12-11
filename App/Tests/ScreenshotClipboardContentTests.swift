@@ -695,6 +695,62 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         XCTAssertFalse(CaptureCardStack.shared.contains(w2))
     }
 
+    func testPasteDismissalSurvivesClipGuardTransientRewriteAndVoiceDictationRestore() throws {
+        let settings = makeSettings()
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = true
+        settings.screenshotClipboardContent = .image
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+        let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+        defer { coordinator.closeAllQuickAccess() }
+
+        var windows: [QuickAccessWindow] = []
+        for _ in 0..<2 {
+            let result = try makeCaptureResult()
+            let id = UUID()
+            XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
+            windows.append(coordinator.showQuickAccess(
+                for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+            ))
+        }
+        let filesBefore = try XCTUnwrap(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])
+        defer { filesBefore.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        // Simulate ClipGuard rewriting the clipboard 10ms later to add TransientType.
+        let snapshot: [[(NSPasteboard.PasteboardType, Data)]] = (pasteboard.pasteboardItems ?? []).compactMap { item in
+            let pairs = item.types.filter { $0 != transientType }.compactMap { type in
+                item.data(forType: type).map { (type, $0) }
+            }
+            return pairs.isEmpty ? nil : pairs
+        }
+        func writeSnapshot(_ snap: [[(NSPasteboard.PasteboardType, Data)]]) {
+            let items = snap.map { pairs -> NSPasteboardItem in
+                let item = NSPasteboardItem()
+                for (type, data) in pairs { item.setData(data, forType: type) }
+                return item
+            }
+            items.first?.setData(Data(), forType: transientType)
+            pasteboard.clearContents()
+            XCTAssertTrue(pasteboard.writeObjects(items))
+        }
+        let initialChangeCount = pasteboard.changeCount
+        writeSnapshot(snapshot)
+        XCTAssertGreaterThan(pasteboard.changeCount, initialChangeCount)
+
+        // Simulate a voice-dictation app temporarily borrowing the clipboard.
+        pasteboard.clearContents()
+        pasteboard.setString("dictated voice text", forType: .string)
+        let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
+        XCTAssertFalse(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+        XCTAssertTrue(windows.allSatisfy { CaptureCardStack.shared.contains($0) })
+
+        // Simulate ClipGuard restoring Capso's snapshot 1.5s later; user then pastes.
+        writeSnapshot(snapshot)
+        XCTAssertTrue(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+        XCTAssertTrue(windows.allSatisfy { !CaptureCardStack.shared.contains($0) })
+    }
+
     private func makeKeyEvent(
         characters: String,
         keyCode: UInt16,
