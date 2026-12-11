@@ -1024,7 +1024,7 @@ final class CardTray {
 
     /// Fades the frame away; `completion` runs once it is gone unless a
     /// card arrives first.
-    func close(completion: @escaping () -> Void) {
+    func close(duration: CFTimeInterval = 0.26, completion: @escaping () -> Void) {
         guard !isClosing else { return }
         isClosing = true
         setHovering(false)
@@ -1036,16 +1036,18 @@ final class CardTray {
         dropAllAfterimages()
         let id = UUID()
         closeID = id
+        let fadeDuration = max(0.18, duration)
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.toValue = 0
-        fade.duration = 0.25
+        fade.duration = fadeDuration
+        fade.timingFunction = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
         fade.fillMode = .forwards
         fade.isRemovedOnCompletion = false
         for layer in [backdrop, shade, line] + photoLayers + bolts {
             fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
             layer.add(fade, forKey: "close")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + fadeDuration + 0.05) { [weak self] in
             guard let self, self.isClosing, self.closeID == id else { return }
             self.window.orderOut(nil)
             self.rect = .zero

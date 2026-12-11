@@ -394,6 +394,325 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), sourceURL.path)
     }
 
+    func testPasteShortcutDismissesStackedCapturesWhilePreservingClipboardAndHistory() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "capso-paste-dismiss-\(UUID())", directoryHint: .isDirectory)
+        let store = try HistoryStore(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let settings = makeSettings()
+        settings.historyEnabled = true
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = true
+        settings.screenshotClipboardContent = .image
+        let history = HistoryCoordinator(settings: settings, store: store)
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+
+        let recordingURL = directory.appending(path: "clip.mp4")
+        try Data([1, 2, 3, 4]).write(to: recordingURL)
+        let recordingID = history.saveRecording(url: recordingURL, mode: .recording)
+        let recordingWindow = RecordingPreviewWindow(
+            thumbnail: nil, duration: "0:01", state: RecordingPreviewState(), settings: settings
+        )
+        recordingWindow.onClose = { [weak recordingWindow] in recordingWindow?.close() }
+
+        defer {
+            coordinator.closeAllQuickAccess()
+            recordingWindow.close()
+        }
+
+        // Capture 1: screenshot
+        let shot1 = try makeCaptureResult()
+        let shot1ID = history.saveCapture(result: shot1)
+        XCTAssertTrue(coordinator.copyScreenshotToClipboard(shot1, entryID: shot1ID, pasteboard: pasteboard))
+        let shot1Window = coordinator.showQuickAccess(
+            for: shot1, entryID: shot1ID, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+        )
+
+        // Capture 2: recording
+        XCTAssertTrue(RecordingClipboard.copy(fileURL: recordingURL, pasteboard: pasteboard))
+        recordingWindow.clipboardItem = CaptureCardClipboardItem(
+            pasteboard: pasteboard,
+            fileURL: { recordingURL },
+            shouldCloseAfterPaste: { settings.quickAccessCloseAfterDrag },
+            onConfirmedPaste: { [weak recordingWindow] in
+                guard let recordingWindow, CaptureCardStack.shared.contains(recordingWindow) else { return }
+                recordingWindow.onClose?()
+            }
+        )
+        CaptureCardStack.shared.add(recordingWindow)
+        CaptureCardStack.shared.publishClipboard(pasteboard)
+
+        // Capture 3: screenshot
+        let shot2 = try makeCaptureResult()
+        let shot2ID = history.saveCapture(result: shot2)
+        XCTAssertTrue(coordinator.copyScreenshotToClipboard(shot2, entryID: shot2ID, pasteboard: pasteboard))
+        let shot2Window = coordinator.showQuickAccess(
+            for: shot2, entryID: shot2ID, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+        )
+
+        let filesBeforePaste = try XCTUnwrap(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])
+        XCTAssertEqual(filesBeforePaste.map(\.pathExtension), ["png", "mp4", "png"])
+        let changeCountBeforePaste = pasteboard.changeCount
+        defer {
+            for file in filesBeforePaste where file.pathExtension == "png" {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+
+        let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
+        XCTAssertTrue(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(shot1Window))
+        XCTAssertFalse(CaptureCardStack.shared.contains(recordingWindow))
+        XCTAssertFalse(CaptureCardStack.shared.contains(shot2Window))
+        XCTAssertFalse(coordinator.hasQuickAccess)
+
+        // Clipboard remains intact so the receiving app finishes reading every pasted file.
+        XCTAssertEqual(pasteboard.changeCount, changeCountBeforePaste)
+        let filesAfterPaste = try XCTUnwrap(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])
+        XCTAssertEqual(filesAfterPaste, filesBeforePaste)
+
+        // All 3 captures stay in History.
+        let deadline = ContinuousClock.now + .seconds(3)
+        while try store.fetchAll().count < 3, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let historyIDs = Set(try store.fetchAll().map(\.id))
+        XCTAssertEqual(historyIDs, [shot1ID, recordingID, shot2ID])
+    }
+
+    func testPasteShortcutDismissesOnlyCardsIncludedOnClipboard() throws {
+        let settings = makeSettings()
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = true
+        settings.screenshotClipboardContent = .image
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+        defer { coordinator.closeAllQuickAccess() }
+
+        let copiedResult = try makeCaptureResult()
+        let copiedID = UUID()
+        XCTAssertTrue(coordinator.copyScreenshotToClipboard(copiedResult, entryID: copiedID, pasteboard: pasteboard))
+        let copiedWindow = coordinator.showQuickAccess(
+            for: copiedResult, entryID: copiedID, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+        )
+
+        let uncopiedWindow = coordinator.showQuickAccess(
+            for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard, includeInClipboard: false
+        )
+
+        let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
+        XCTAssertTrue(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(copiedWindow))
+        XCTAssertTrue(CaptureCardStack.shared.contains(uncopiedWindow))
+    }
+
+    func testPasteShortcutDoesNotDismissWhenClipboardWasOverwritten() throws {
+        let settings = makeSettings()
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = true
+        settings.screenshotClipboardContent = .image
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+        defer { coordinator.closeAllQuickAccess() }
+
+        let result = try makeCaptureResult()
+        let id = UUID()
+        XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
+        let window = coordinator.showQuickAccess(
+            for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+        )
+
+        pasteboard.clearContents()
+        pasteboard.setString("copied text later", forType: .string)
+
+        let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
+        XCTAssertFalse(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+        XCTAssertTrue(CaptureCardStack.shared.contains(window))
+    }
+
+    func testPasteShortcutRespectsStackLockState() throws {
+        let settings = makeSettings()
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = true
+        settings.screenshotClipboardContent = .image
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+        defer {
+            if CaptureCardStack.shared.isLocked { CaptureCardStack.shared.toggleLock() }
+            coordinator.closeAllQuickAccess()
+        }
+
+        let result = try makeCaptureResult()
+        let id = UUID()
+        XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
+        let window = coordinator.showQuickAccess(
+            for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+        )
+
+        CaptureCardStack.shared.toggleLock()
+        let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
+        XCTAssertFalse(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+        XCTAssertTrue(CaptureCardStack.shared.contains(window))
+
+        CaptureCardStack.shared.toggleLock()
+        XCTAssertTrue(CaptureCardStack.shared.handlePasteShortcut(pasteEvent))
+        XCTAssertFalse(CaptureCardStack.shared.contains(window))
+    }
+
+    func testIsPasteShortcutMatchesOnlyPlainCommandV() throws {
+        XCTAssertTrue(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])))
+        XCTAssertTrue(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "ひ", keyCode: 9, modifiers: [.command])))
+        XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command, .shift])))
+        XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "c", keyCode: 8, modifiers: [.command])))
+        XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [])))
+        XCTAssertFalse(CaptureCardStack.isPasteShortcut(try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command], isARepeat: true)))
+    }
+
+    func testRapidDoubleDeleteShortcutDismissesAllCardsToHistoryWithoutTrashing() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "capso-rapid-dismiss-all-\(UUID())", directoryHint: .isDirectory)
+        let store = try HistoryStore(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let settings = makeSettings()
+        settings.historyEnabled = true
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = false
+        let history = HistoryCoordinator(settings: settings, store: store)
+        let coordinator = CaptureCoordinator(settings: settings)
+        coordinator.historyCoordinator = history
+        let pasteboard = makePasteboard()
+
+        let recordingURL = directory.appending(path: "clip.mp4")
+        try Data([1, 2, 3, 4]).write(to: recordingURL)
+        let recordingID = history.saveRecording(url: recordingURL, mode: .recording)
+        let recordingWindow = RecordingPreviewWindow(
+            thumbnail: nil, duration: "0:01", state: RecordingPreviewState(), settings: settings
+        )
+        var recordingTrashed = false
+        recordingWindow.onClose = { [weak recordingWindow] in recordingWindow?.close() }
+        recordingWindow.onDeleteCapture = { recordingTrashed = true }
+
+        defer {
+            CaptureCardStack.shared.cancelPendingDelete()
+            coordinator.closeAllQuickAccess()
+            recordingWindow.close()
+        }
+
+        let shot1 = try makeCaptureResult()
+        let shot1ID = history.saveCapture(result: shot1)
+        let shot1Window = coordinator.showQuickAccess(
+            for: shot1, entryID: shot1ID, autoUpload: false, pasteboard: pasteboard
+        )
+
+        CaptureCardStack.shared.add(recordingWindow)
+
+        let shot2 = try makeCaptureResult()
+        let shot2ID = history.saveCapture(result: shot2)
+        let shot2Window = coordinator.showQuickAccess(
+            for: shot2, entryID: shot2ID, autoUpload: false, pasteboard: pasteboard
+        )
+
+        // Rapid double-press within the threshold dismisses all cards to History.
+        XCTAssertTrue(CaptureCardStack.shared.handleDeleteShortcut(doubleTapInterval: 0.2))
+        XCTAssertTrue(CaptureCardStack.shared.handleDeleteShortcut(doubleTapInterval: 0.2))
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(shot1Window))
+        XCTAssertFalse(CaptureCardStack.shared.contains(recordingWindow))
+        XCTAssertFalse(CaptureCardStack.shared.contains(shot2Window))
+        XCTAssertFalse(coordinator.hasQuickAccess)
+        XCTAssertFalse(recordingTrashed)
+
+        // Wait past the single-delete timeout to confirm the pending Trash action was cancelled.
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(recordingTrashed)
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while try store.fetchAll().count < 3, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let historyIDs = Set(try store.fetchAll().map(\.id))
+        XCTAssertEqual(historyIDs, [shot1ID, recordingID, shot2ID])
+    }
+
+    func testSpacedDeleteShortcutsDeleteOnlyOneCardPerPress() async throws {
+        let settings = makeSettings()
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+        defer {
+            CaptureCardStack.shared.cancelPendingDelete()
+            coordinator.closeAllQuickAccess()
+        }
+
+        var windows: [QuickAccessWindow] = []
+        for _ in 0..<3 {
+            let window = coordinator.showQuickAccess(
+                for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard
+            )
+            windows.append(window)
+        }
+
+        // Two deliberate spaced presses delete only 2 cards, leaving the oldest card intact.
+        XCTAssertTrue(CaptureCardStack.shared.handleDeleteShortcut(doubleTapInterval: 0.08))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertFalse(CaptureCardStack.shared.contains(windows[2]))
+        XCTAssertTrue(CaptureCardStack.shared.contains(windows[1]))
+        XCTAssertTrue(CaptureCardStack.shared.contains(windows[0]))
+
+        XCTAssertTrue(CaptureCardStack.shared.handleDeleteShortcut(doubleTapInterval: 0.08))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertFalse(CaptureCardStack.shared.contains(windows[1]))
+        XCTAssertTrue(CaptureCardStack.shared.contains(windows[0]))
+    }
+
+    func testRapidDoubleDeleteShortcutDismissesEvenWhenLocked() throws {
+        let settings = makeSettings()
+        settings.quickAccessAutoClose = false
+        settings.quickAccessCloseAfterDrag = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        let pasteboard = makePasteboard()
+        defer {
+            CaptureCardStack.shared.cancelPendingDelete()
+            if CaptureCardStack.shared.isLocked { CaptureCardStack.shared.toggleLock() }
+            coordinator.closeAllQuickAccess()
+        }
+
+        let w1 = coordinator.showQuickAccess(for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard)
+        let w2 = coordinator.showQuickAccess(for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard)
+        CaptureCardStack.shared.toggleLock()
+        XCTAssertTrue(CaptureCardStack.shared.isLocked)
+
+        XCTAssertTrue(CaptureCardStack.shared.handleDeleteShortcut(doubleTapInterval: 0.2))
+        XCTAssertTrue(CaptureCardStack.shared.handleDeleteShortcut(doubleTapInterval: 0.2))
+
+        XCTAssertFalse(CaptureCardStack.shared.contains(w1))
+        XCTAssertFalse(CaptureCardStack.shared.contains(w2))
+    }
+
+    private func makeKeyEvent(
+        characters: String,
+        keyCode: UInt16,
+        modifiers: NSEvent.ModifierFlags,
+        isARepeat: Bool = false
+    ) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: modifiers,
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: characters,
+            charactersIgnoringModifiers: characters,
+            isARepeat: isARepeat,
+            keyCode: keyCode
+        ))
+    }
+
     private func makeSettings() -> AppSettings {
         let suite = "ScreenshotClipboardContentTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
