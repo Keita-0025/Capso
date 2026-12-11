@@ -37,9 +37,14 @@ extension KeyboardShortcuts.Name {
     /// Throws away the newest capture card: its saved file goes to the
     /// Trash and its history entry is removed. Unbound by default.
     static let deleteLatestCapture = Self("deleteLatestCapture")
+    static let legacyToggleCardLockCommandM = Self("toggleCardLockCommandM")
     /// Locks the capture cards so none closes by itself, or unlocks them.
-    /// Command-M is the default; a new name replaces the stale saved binding.
-    static let toggleCardLock = Self("toggleCardLockCommandM", initial: .init(.m, modifiers: [.command]))
+    /// Hyper-8 is the default because a Karabiner layer sends it for Left Command-M;
+    /// a direct Command-M binding never sees that remapped key.
+    static let toggleCardLock = Self(
+        "toggleCardLock",
+        initial: .init(.eight, modifiers: [.command, .control, .option, .shift])
+    )
 
     static let allCapso: [Self] = [
         .captureAllInOne, .captureArea, .captureFullscreen, .captureWindow, .captureText, .recordScreen,

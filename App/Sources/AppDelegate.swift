@@ -200,6 +200,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyDown(for: .toggleCardLock) {
             CaptureCardStack.shared.toggleLock()
         }
+        if let legacyShortcut = KeyboardShortcuts.getShortcut(for: .legacyToggleCardLockCommandM),
+           legacyShortcut != KeyboardShortcuts.getShortcut(for: .toggleCardLock) {
+            KeyboardShortcuts.onKeyDown(for: .legacyToggleCardLockCommandM) {
+                CaptureCardStack.shared.toggleLock()
+            }
+        }
         KeyboardShortcuts.onKeyDown(for: .editClipboardImage) { [weak self] in
             self?.captureCoordinator?.editClipboardImage()
         }
