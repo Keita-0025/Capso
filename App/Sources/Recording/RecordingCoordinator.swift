@@ -1085,7 +1085,8 @@ final class RecordingCoordinator {
         cursorTelemetryURL: URL?,
         showsCursor: Bool,
         recordingAreaSize: CGSize,
-        outputFormat: EditorOutputFormat
+        outputFormat: EditorOutputFormat,
+        onWillClose: (@MainActor () -> Void)? = nil
     ) {
         Task {
             let asset = AVURLAsset(url: tempURL)
@@ -1109,6 +1110,7 @@ final class RecordingCoordinator {
                 self?.editorCoordinator = nil
             }
             let window = RecordingEditorWindow(coordinator: coordinator)
+            window.onWillClose = onWillClose
             self.editorCoordinator = coordinator
             self.editorWindow = window
             window.showCentered()
@@ -1631,14 +1633,16 @@ final class RecordingCoordinator {
         )
     }
 
-    /// Reopens a recording saved in history in the editor.
-    func openEditor(for source: HistoryRecordingSource) {
+    /// Reopens a recording saved in history in the editor, and calls
+    /// `onWillClose` when that editor's window closes.
+    func openEditor(for source: HistoryRecordingSource, onWillClose: @escaping @MainActor () -> Void) {
         openEditor(
             tempURL: source.videoURL,
             cursorTelemetryURL: source.cursorTelemetryURL,
             showsCursor: source.info?.showsCursor ?? true,
             recordingAreaSize: source.info.map { CGSize(width: $0.recordingAreaWidth, height: $0.recordingAreaHeight) } ?? .zero,
-            outputFormat: source.mode == .gif ? .gif : .mp4
+            outputFormat: source.mode == .gif ? .gif : .mp4,
+            onWillClose: onWillClose
         )
     }
 
