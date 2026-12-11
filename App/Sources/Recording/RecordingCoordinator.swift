@@ -28,6 +28,32 @@ enum KeyPressOverlayPermissionDecision: Equatable {
     }
 }
 
+/// What a request to start recording does, given what is already under way.
+enum RecordingStartRequestOutcome: Equatable {
+    /// Nothing is recording: open a new flow.
+    case start
+    /// A recording is running or paused: stop and save it, as pressing its
+    /// shortcut again does, rather than stack a second flow on top of it.
+    case stopCurrentRecording
+    /// A recording is counting down, starting or finishing: do nothing.
+    case ignore
+
+    static func forState(
+        _ state: RecordingState,
+        isCountingDown: Bool,
+        isStartingImmediately: Bool
+    ) -> Self {
+        switch state {
+        case .recording, .paused:
+            return .stopCurrentRecording
+        case .preparing, .stopping:
+            return .ignore
+        case .idle:
+            return isCountingDown || isStartingImmediately ? .ignore : .start
+        }
+    }
+}
+
 /// Orchestrates recording flow:
 /// 1. Show overlay for area selection (drag, or Space to switch to window selection)
 /// 2. Show recording toolbar (format, camera, mic, audio)
@@ -51,7 +77,6 @@ final class RecordingCoordinator {
     private var controlsWindow: RecordingControlsWindow?
     private var audioWarningPanel: RecordingWarningPanel?
     private var borderWindow: RecordingBorderWindow?
-    @ObservationIgnored private var recordingEscapeHotKey: EscapeHotKey?
     private var cameraPiPWindow: CameraPiPWindow?
     private var editorWindow: RecordingEditorWindow?
     private var editorCoordinator: EditorCoordinator?
@@ -110,6 +135,7 @@ final class RecordingCoordinator {
 
     /// Start the recording flow: show overlay for area selection.
     func startRecordingFlow() {
+        if handleStartRequestWhileBusy() { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
             if self.showRememberedRecordingArea() {
@@ -129,19 +155,32 @@ final class RecordingCoordinator {
     /// begins a new flow. Presses during countdown, an instant start, or
     /// finalizing are ignored so a double press can't open a second flow.
     func toggleRecording(start: () -> Void) {
-        switch recorder.state {
-        case .recording, .paused:
-            stopRecording()
-        case .preparing, .stopping:
+        if handleStartRequestWhileBusy() { return }
+        if toolbarWindow != nil || !overlayWindows.isEmpty || selectionModeWindow != nil {
+            dismissOverlay()
+            cancelPendingRecordingFlow()
             return
-        case .idle:
-            guard countdownWindow == nil, !isStartingImmediately else { return }
-            if toolbarWindow != nil || !overlayWindows.isEmpty || selectionModeWindow != nil {
-                dismissOverlay()
-                cancelPendingRecordingFlow()
-                return
-            }
-            start()
+        }
+        start()
+    }
+
+    /// Every way to start a recording (shortcuts, menu bar, automation URLs,
+    /// All-in-One) asks this first, so none can open a second flow over a
+    /// recording that is under way. Returns true when the request was used
+    /// up here.
+    private func handleStartRequestWhileBusy() -> Bool {
+        switch RecordingStartRequestOutcome.forState(
+            recorder.state,
+            isCountingDown: countdownWindow != nil,
+            isStartingImmediately: isStartingImmediately
+        ) {
+        case .start:
+            return false
+        case .stopCurrentRecording:
+            stopRecording()
+            return true
+        case .ignore:
+            return true
         }
     }
 
@@ -151,6 +190,7 @@ final class RecordingCoordinator {
     /// unless `recordingSkipToolbar` is on, in which case capture starts
     /// right away with the toolbar's defaults.
     func startFullScreenRecordingFlow() {
+        if handleStartRequestWhileBusy() { return }
         let skipToolbar = settings.recordingSkipToolbar
         if skipToolbar {
             isStartingImmediately = true
@@ -161,6 +201,7 @@ final class RecordingCoordinator {
     }
 
     func startRecordingFlow(withSelectedArea rect: CGRect, screen: NSScreen) {
+        if handleStartRequestWhileBusy() { return }
         dismissOverlay()
         dismissToolbarUI()
         handleAreaSelected(rect: rect, screen: screen)
@@ -613,15 +654,7 @@ final class RecordingCoordinator {
     }
 
     private func cancelPendingRecordingFlow() {
-        switch recorder.state {
-        case .recording, .paused:
-            discardRecording(keepInTrash: true)
-            return
-        case .preparing, .stopping:
-            return
-        case .idle:
-            break
-        }
+        guard recorder.state == .idle else { return }
         if cameraPiPWindow?.presentationModeActive == true {
             cameraPiPWindow?.exitPresentationMode()
             return
@@ -741,6 +774,9 @@ final class RecordingCoordinator {
         let actuallyStart: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             Task { @MainActor in
+                // Another start took the recorder while this one waited for
+                // its turn: its border, icons and camera are not ours to touch.
+                guard self.recorder.state == .idle else { return }
                 do {
                     // Show the red border before starting the stream so its
                     // window ID can be passed to SCContentFilter — otherwise
@@ -760,8 +796,6 @@ final class RecordingCoordinator {
                     }
                     self.startCursorTelemetry()
                     self.showRecordingControls()
-                    // ESC throws away a recording that was started by mistake.
-                    self.registerRecordingEscape()
                 } catch {
                     print("Recording failed to start: \(error)")
                     self.desktopIconsCover?.setHiddenForRecording(false)
@@ -926,29 +960,10 @@ final class RecordingCoordinator {
         recorder.state == .recording || recorder.state == .paused
     }
 
-    /// Asked first when ESC is pressed during a recording. Returns true when
-    /// ESC was used for something else (cancelling a screenshot taken
-    /// mid-recording, closing its card), so the recording is kept.
-    @ObservationIgnored var escapeInterceptor: (() -> Bool)?
-
-    private func registerRecordingEscape() {
-        if recordingEscapeHotKey == nil {
-            // ESC can be pressed by habit in another app, so the recording
-            // goes to the Trash rather than being deleted outright.
-            recordingEscapeHotKey = EscapeHotKey { [weak self] in
-                guard let self else { return }
-                if self.escapeInterceptor?() == true { return }
-                self.discardRecording(keepInTrash: true)
-            }
-        }
-        recordingEscapeHotKey?.register()
-    }
-
     /// Stops the recording and throws it away: no preview, history or saved
     /// file. With `keepInTrash`, the clip is moved to the Trash instead of
     /// being deleted, so it can still be recovered.
     private func discardRecording(keepInTrash: Bool) {
-        recordingEscapeHotKey?.unregister()
         guard recorder.state == .recording || recorder.state == .paused else { return }
         Task {
             do {
@@ -1489,7 +1504,8 @@ final class RecordingCoordinator {
             recordingFrame: recordingFrame,
             screen: screen,
             recorder: recorder,
-            onStop: { [weak self] in self?.stopRecording() }
+            onStop: { [weak self] in self?.stopRecording() },
+            onDiscard: { [weak self] in self?.discardRecording(keepInTrash: true) }
         )
         controlsWindow?.show()
     }
@@ -1553,7 +1569,6 @@ final class RecordingCoordinator {
     }
 
     private func hideRecordingUI() {
-        recordingEscapeHotKey?.unregister()
         stopClickHighlight()
         stopKeyPressOverlay()
         cursorTelemetry?.stop()
