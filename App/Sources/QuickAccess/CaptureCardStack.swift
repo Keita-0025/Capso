@@ -19,6 +19,8 @@ protocol StackedCaptureCard: NSWindow {
     /// Starts the card's auto-close wait over, unless it is paused because
     /// the pointer is on the card or it is being dragged.
     func restartAutoDismissIfRunning()
+    /// The pile was locked or unlocked; pause or restart this card's timer.
+    func lockChanged()
     /// Throws the capture away: its saved file goes to the Trash, its
     /// history entry is removed and the card closes. If the file cannot be
     /// moved, the card and history stay. Nil when the card has nothing to
@@ -44,8 +46,20 @@ final class CaptureCardStack {
 
     /// Oldest first; the oldest sits at the bottom of its screen's pile.
     private var cards: [any StackedCaptureCard] = []
+    /// True while the pile is locked: cards do not close by themselves or
+    /// after a successful external drag.
+    private(set) var isLocked = false
     private var clipboardBatch: (pasteboard: NSPasteboard, changeCount: Int)?
     private var closingConfirmedCard: ObjectIdentifier?
+
+    /// Locks or unlocks all visible capture cards. The shortcut is a no-op
+    /// when there is no pile to keep on screen.
+    func toggleLock() {
+        guard !cards.isEmpty else { return }
+        isLocked.toggle()
+        for tray in trays.values { tray.setLocked(isLocked) }
+        for card in cards { card.lockChanged() }
+    }
 
     /// Puts `card` on top of the pile. The card itself is placed without
     /// animation, ready for its own entrance.
@@ -81,6 +95,14 @@ final class CaptureCardStack {
     func remove(_ card: any StackedCaptureCard) {
         guard cards.contains(where: { $0 === card }) else { return }
         cards.removeAll { $0 === card }
+        if cards.isEmpty {
+            // A card may be replaced in the same turn. Reset only if the pile
+            // is still empty after queued capture work has had a chance to run.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.cards.isEmpty else { return }
+                self.isLocked = false
+            }
+        }
         if closingConfirmedCard != ObjectIdentifier(card), let batch = clipboardBatch,
            card.clipboardItem?.pasteboard.name == batch.pasteboard.name,
            batch.changeCount == batch.pasteboard.changeCount {
@@ -242,6 +264,7 @@ final class CaptureCardStack {
         let tray = trays[id] ?? CardTray(screen: screen)
         if trays[id] == nil, trayHideCount > 0 { tray.hide() }
         trays[id] = tray
+        tray.setLocked(isLocked)
         tray.set(union, photos: photos, origins: origins, duration: duration, timing: timing)
     }
 

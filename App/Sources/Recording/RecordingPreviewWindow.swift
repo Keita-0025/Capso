@@ -72,7 +72,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
             // Dropped into another app, the card goes like a screenshot's
             // does; the recording stays in the history.
             onDragEnded: { [weak self] dropped in
-                guard let self, dropped, self.settings.quickAccessCloseAfterDrag else { return }
+                guard let self, dropped, self.settings.quickAccessCloseAfterDrag,
+                      !CaptureCardStack.shared.isLocked else { return }
                 self.onClose?()
             }
         )
@@ -108,12 +109,14 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         autoDismissTimer = nil
         // A hover-exit can arrive while the panel fades out; a timer started
         // then would close whichever preview is current by that time.
-        guard settings.quickAccessAutoClose, !isClosing else { return }
+        guard settings.quickAccessAutoClose, !isClosing,
+              !CaptureCardStack.shared.isLocked else { return }
         autoDismissTimer = Timer.scheduledTimer(
             withTimeInterval: TimeInterval(settings.quickAccessAutoCloseInterval),
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
+                guard !CaptureCardStack.shared.isLocked else { return }
                 self?.onClose?()
             }
         }
@@ -144,6 +147,15 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     func restartAutoDismissIfRunning() {
         guard autoDismissTimer != nil else { return }
         scheduleAutoDismiss()
+    }
+
+    func lockChanged() {
+        if CaptureCardStack.shared.isLocked {
+            autoDismissTimer?.invalidate()
+            autoDismissTimer = nil
+        } else if !isClosing, !state.isHovering {
+            scheduleAutoDismiss()
+        }
     }
 
     /// Keep the preview up while the pointer is on it (to drag or click),

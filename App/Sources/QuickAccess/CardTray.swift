@@ -45,6 +45,7 @@ final class CardTray {
     /// The streaks of the latest flash, dropped if the frame changes shape
     /// before they run.
     private var streaks: [CAShapeLayer] = []
+    private(set) var isLocked = false
 
     private static let restOpacity: Float = 0.85
     private static let restWidth: CGFloat = 2
@@ -53,6 +54,7 @@ final class CardTray {
     private static let photoOpacity: Float = 0.6
     private static let photoWidth: CGFloat = 1.2
     private static var photoRadius: CGFloat { CaptureCardStack.photoCornerRadius + photoGap }
+    private static let lockedColor = NSColor(red: 0.95, green: 0.84, blue: 0.56, alpha: 1)
     /// How far behind its photo a chasing edge runs.
     private static let chaseLag: CFTimeInterval = 0.12
 
@@ -115,9 +117,10 @@ final class CardTray {
         shade.shadowOpacity = 0.4
         shade.shadowRadius = 2
         let line = CAShapeLayer()
-        line.strokeColor = NSColor.white.cgColor
+        let color = isLocked ? Self.lockedColor : NSColor.white
+        line.strokeColor = color.cgColor
         line.lineWidth = Self.photoWidth
-        line.shadowColor = NSColor.white.cgColor
+        line.shadowColor = color.cgColor
         line.shadowOpacity = 1
         line.shadowRadius = 4
         for layer in [shade, line] {
@@ -128,6 +131,24 @@ final class CardTray {
             root.addSublayer(layer)
         }
         return (shade, line)
+    }
+
+    /// Tints the frame and photo edges pale gold while the pile is locked.
+    func setLocked(_ locked: Bool) {
+        guard locked != isLocked else { return }
+        isLocked = locked
+        let color = (locked ? Self.lockedColor : NSColor.white).cgColor
+        for layer in [line] + photoEdges.values.map(\.line) {
+            for key in ["strokeColor", "shadowColor"] {
+                let change = CABasicAnimation(keyPath: key)
+                change.fromValue = layer.presentation()?.value(forKeyPath: key)
+                change.toValue = color
+                change.duration = 0.25
+                layer.add(change, forKey: key)
+            }
+            layer.strokeColor = color
+            layer.shadowColor = color
+        }
     }
 
     /// Moves the frame to `newRect` (the photos' union, screen coordinates)
