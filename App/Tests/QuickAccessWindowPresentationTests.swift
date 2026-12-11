@@ -84,6 +84,35 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertEqual(closeCount, 1)
     }
 
+    func testLockedCapturePilePausesAutoCloseUntilUnlocked() throws {
+        let (window, defaultsSuiteName) = try makeWindow(autoClose: true, interval: 1)
+        let stack = CaptureCardStack.shared
+        defer {
+            if stack.isLocked { stack.toggleLock() }
+            stack.remove(window)
+            window.orderOut(nil)
+            UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
+        }
+        var closeCount = 0
+        window.onClose = { closeCount += 1 }
+
+        stack.add(window)
+        window.show()
+        stack.toggleLock()
+        XCTAssertTrue(stack.isLocked)
+
+        settleRunLoop(for: 1.2)
+
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(closeCount, 0)
+
+        stack.toggleLock()
+        settleRunLoop(for: 1.2)
+
+        XCTAssertFalse(stack.isLocked)
+        XCTAssertEqual(closeCount, 1)
+    }
+
     func testEvictionDuringEntranceStaysHiddenAndDoesNotRestartAutoClose() throws {
         let (window, defaultsSuiteName) = try makeWindow(autoClose: true, interval: 1)
         defer {
