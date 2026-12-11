@@ -38,8 +38,8 @@ extension KeyboardShortcuts.Name {
     /// Trash and its history entry is removed. Unbound by default.
     static let deleteLatestCapture = Self("deleteLatestCapture")
     /// Locks the capture cards so none closes by itself, or unlocks them.
-    /// Unbound by default.
-    static let toggleCardLock = Self("toggleCardLock")
+    /// Command-M is the default; a new name replaces the stale saved binding.
+    static let toggleCardLock = Self("toggleCardLockCommandM", initial: .init(.m, modifiers: [.command]))
 
     static let allCapso: [Self] = [
         .captureAllInOne, .captureArea, .captureFullscreen, .captureWindow, .captureText, .recordScreen,

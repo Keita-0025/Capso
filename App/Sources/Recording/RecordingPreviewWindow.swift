@@ -7,6 +7,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     var onClose: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
     var clipboardItem: CaptureCardClipboardItem?
+    private let captureFileURLProvider: () -> URL?
+    var captureFileURL: URL? { captureFileURLProvider() ?? (try? clipboardItem?.fileURL()) }
 
     func evictFromStack() {
         close()
@@ -19,6 +21,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
 
     private var autoDismissTimer: Timer?
     private var isClosing = false
+    private var alphaBeforePileDrag: CGFloat?
     private let settings: AppSettings
     let stackScreen: NSScreen
 
@@ -31,6 +34,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     ) {
         self.state = state
         self.settings = settings
+        self.captureFileURLProvider = dragFileURL
 
         // Same size as a screenshot card.
         let windowWidth: CGFloat = 288
@@ -146,6 +150,27 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
 
     func restartAutoDismissIfRunning() {
         guard autoDismissTimer != nil else { return }
+        scheduleAutoDismiss()
+    }
+
+    func beginPileDrag() {
+        guard !isClosing, alphaBeforePileDrag == nil else { return }
+        autoDismissTimer?.invalidate()
+        autoDismissTimer = nil
+        alphaBeforePileDrag = alphaValue
+        alphaValue = 0
+        ignoresMouseEvents = true
+    }
+
+    func endPileDrag(dropped: Bool) {
+        guard let alpha = alphaBeforePileDrag else { return }
+        alphaBeforePileDrag = nil
+        if dropped, settings.quickAccessCloseAfterDrag, !CaptureCardStack.shared.isLocked {
+            onClose?()
+            return
+        }
+        alphaValue = alpha
+        ignoresMouseEvents = false
         scheduleAutoDismiss()
     }
 

@@ -32,7 +32,13 @@ protocol StackedCaptureCard: NSWindow {
     /// Where the pile last placed the card; `frame` may still be moving
     /// toward it.
     var stackFrame: CGRect { get }
+    /// The file represented by this card, if it is ready to drag.
+    var captureFileURL: URL? { get }
     var clipboardItem: CaptureCardClipboardItem? { get }
+    /// Hides the card while the whole pile is dragged.
+    func beginPileDrag()
+    /// Restores the card after a cancelled drag, or closes it after a drop.
+    func endPileDrag(dropped: Bool)
     func evictFromStack()
 }
 
@@ -51,6 +57,8 @@ final class CaptureCardStack {
     private(set) var isLocked = false
     private var clipboardBatch: (pasteboard: NSPasteboard, changeCount: Int)?
     private var closingConfirmedCard: ObjectIdentifier?
+    private var pileDrag: (cards: [any StackedCaptureCard], trail: DragTrail, dropGuard: DropGuard?, image: PileDragImage)?
+    private var pileReturning = false
 
     /// Locks or unlocks all visible capture cards. The shortcut is a no-op
     /// when there is no pile to keep on screen.
@@ -181,6 +189,93 @@ final class CaptureCardStack {
         return true
     }
 
+    /// The card column is a return area: a drag released here is cancelled
+    /// instead of being delivered to a window behind the hidden cards.
+    private static func returnArea(around card: any StackedCaptureCard) -> CGRect {
+        let place = card.stackFrame.isEmpty ? card.frame : card.stackFrame
+        let screen = card.stackScreen.frame
+        let width = place.width * 1.5
+        let x: CGFloat
+        if place.midX > screen.midX + 1 {
+            x = screen.maxX - width
+        } else if place.midX < screen.midX - 1 {
+            x = screen.minX
+        } else {
+            x = place.midX - width / 2
+        }
+        return CGRect(x: x, y: screen.minY, width: width, height: screen.height)
+    }
+
+    /// Starts a native multi-file drag from the frame around this display's
+    /// cards. Each card gathers into one animated pile under the pointer.
+    func beginPileDrag(on displayID: CGDirectDisplayID, from view: PileGripView, event: NSEvent) {
+        guard pileDrag == nil, !pileReturning, let window = view.window else { return }
+        let pile = cards.filter { $0.stackScreen.displayID == displayID }
+        let pointerInView = view.convert(event.locationInWindow, from: nil)
+        let blank = NSImage(size: NSSize(width: 1, height: 1))
+        var items: [NSDraggingItem] = []
+        var lifted: [any StackedCaptureCard] = []
+        var pictures: [PileDragImage.Card] = []
+
+        for card in pile {
+            // Wait until every card has a file so a pile drag never silently
+            // drops only part of the visible stack.
+            guard let url = card.captureFileURL else { return }
+            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+            item.setDraggingFrame(NSRect(origin: pointerInView, size: blank.size), contents: blank)
+            items.append(item)
+            lifted.append(card)
+            if let image = Self.snapshot(of: card) {
+                pictures.append(PileDragImage.Card(image: image, frame: card.frame))
+            }
+        }
+        guard !items.isEmpty, lifted.count == pile.count, let first = lifted.first else { return }
+
+        let session = view.beginDraggingSession(with: items, event: event, source: view)
+        session.animatesToStartingPositionsOnCancelOrFail = false
+        session.draggingFormation = .pile
+        let pointer = CGPoint(
+            x: event.locationInWindow.x + window.frame.minX,
+            y: event.locationInWindow.y + window.frame.minY
+        )
+        let image = PileDragImage(cards: pictures, pointer: pointer)
+        pileDrag = (lifted, DragTrail(), DropGuard(over: Self.returnArea(around: first)), image)
+        for card in lifted { card.beginPileDrag() }
+    }
+
+    func pileDragMoved(to screenPoint: CGPoint) {
+        pileDrag?.trail.move(to: screenPoint)
+        pileDrag?.image.move(to: screenPoint)
+    }
+
+    /// A successful drop gathers and removes unlocked cards. A cancelled
+    /// drag sends the cards back to their original places.
+    func endPileDrag(dropped: Bool) {
+        guard let drag = pileDrag else { return }
+        pileDrag = nil
+        drag.trail.finish()
+        drag.dropGuard?.remove()
+        let finish = { for card in drag.cards { card.endPileDrag(dropped: dropped) } }
+        if dropped {
+            drag.image.pop(then: finish)
+        } else {
+            pileReturning = true
+            drag.image.returnHome { [weak self] in
+                self?.pileReturning = false
+                finish()
+            }
+        }
+    }
+
+    private static func snapshot(of card: any StackedCaptureCard) -> NSImage? {
+        guard let view = card.contentView,
+              let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = NSImage(size: view.bounds.size)
+        image.addRepresentation(bitmap)
+        return image
+    }
+
     /// Where the photo sits inside a card's window, and how round it is.
     /// Screenshot and recording cards share the layout.
     static let photoCornerRadius: CGFloat = 12
@@ -283,6 +378,68 @@ final class CaptureCardStack {
             guard skipAnimation == nil, let screen = pile.first?.stackScreen else { continue }
             updateTray(on: screen, duration: 0.25, timing: CAMediaTimingFunction(name: .easeOut))
         }
+    }
+}
+
+/// An invisible grip over the frame around a card pile. It starts a
+/// multi-file drag when the frame is pressed and moved.
+@MainActor
+final class PileGripView: NSView, NSDraggingSource {
+    private static let dragStartThreshold: CGFloat = 4
+    let displayID: CGDirectDisplayID
+    private var mouseDownEvent: NSEvent?
+
+    init(frame: NSRect, displayID: CGDirectDisplayID) {
+        self.displayID = displayID
+        super.init(frame: frame)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        mouseDownEvent = event
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = mouseDownEvent else { return }
+        let dx = event.locationInWindow.x - start.locationInWindow.x
+        let dy = event.locationInWindow.y - start.locationInWindow.y
+        guard hypot(dx, dy) >= Self.dragStartThreshold else { return }
+        mouseDownEvent = nil
+        CaptureCardStack.shared.beginPileDrag(on: displayID, from: self, event: start)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        mouseDownEvent = nil
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation { .copy }
+
+    func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        CaptureCardStack.shared.pileDragMoved(to: screenPoint)
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        endedAt screenPoint: NSPoint,
+        operation: NSDragOperation
+    ) {
+        CaptureCardStack.shared.endPileDrag(dropped: !operation.isEmpty)
     }
 }
 

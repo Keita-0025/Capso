@@ -24,6 +24,10 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     var onDismissedUnused: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
     var clipboardItem: CaptureCardClipboardItem?
+    /// Supplies a file for dragging this screenshot even when it was not
+    /// automatically copied to the clipboard.
+    var captureFileURLProvider: (() -> URL?)?
+    var captureFileURL: URL? { captureFileURLProvider?() ?? (try? clipboardItem?.fileURL()) }
     var onEvicted: (() -> Void)?
 
     func evictFromStack() {
@@ -166,6 +170,14 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         alphaValueBeforeDrag = alphaValue
         alphaValue = 0
         ignoresMouseEvents = true
+    }
+
+    func beginPileDrag() {
+        hideDuringExternalDrag()
+    }
+
+    func endPileDrag(dropped: Bool) {
+        finishExternalDrag(dropped: dropped)
     }
 
     private func finishExternalDrag(dropped: Bool) {

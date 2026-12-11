@@ -1966,6 +1966,25 @@ final class CaptureCoordinator {
             self.dismissQuickAccessWindow(window)
         }
 
+        // Every visible screenshot card can join a pile drag, even when
+        // automatic clipboard copying is disabled.
+        window.captureFileURLProvider = { [weak self] in
+            if let preferredFileURL,
+               FileManager.default.isReadableFile(atPath: preferredFileURL.path) {
+                return preferredFileURL
+            }
+            guard let self else { return nil }
+            return try? QuickAccessDragFileStore().fileURL(
+                for: result.image,
+                id: entryID,
+                output: self.settings.screenshotOutputOptions,
+                date: result.timestamp,
+                sourceAppName: result.appName,
+                sourceWindowTitle: result.windowName,
+                template: self.settings.screenshotFilenameTemplate
+            )
+        }
+
         window.onEvicted = { [weak self, weak window] in
             guard let self, let window else { return }
             self.quickAccessWindows.removeAll { $0 === window }
