@@ -103,8 +103,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
             // Dropped into another app, the card goes like a screenshot's
             // does; the recording stays in the history.
             onDragEnded: { [weak self] dropped in
-                guard let self, dropped, self.settings.quickAccessCloseAfterDrag,
-                      !CaptureCardStack.shared.isLocked else { return }
+                guard let self, dropped, self.settings.quickAccessCloseAfterDrag else { return }
                 self.onClose?()
             }
         )
@@ -215,7 +214,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     func endPileDrag(dropped: Bool) {
         guard let alpha = alphaBeforePileDrag else { return }
         alphaBeforePileDrag = nil
-        if dropped, settings.quickAccessCloseAfterDrag, !CaptureCardStack.shared.isLocked {
+        if dropped, settings.quickAccessCloseAfterDrag {
             onClose?()
             return
         }
