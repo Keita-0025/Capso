@@ -39,6 +39,8 @@ protocol StackedCaptureCard: NSWindow {
     func beginPileDrag()
     /// Restores the card after a cancelled drag, or closes it after a drop.
     func endPileDrag(dropped: Bool)
+    /// Pauses auto-close and gives subtle visual feedback while the tray frame is hovered.
+    func setTrayHovered(_ hovering: Bool)
     func evictFromStack()
 }
 
@@ -57,8 +59,10 @@ final class CaptureCardStack {
     private(set) var isLocked = false
     private var clipboardBatch: (pasteboard: NSPasteboard, changeCount: Int)?
     private var closingConfirmedCard: ObjectIdentifier?
-    private var pileDrag: (cards: [any StackedCaptureCard], trail: DragTrail, dropGuard: DropGuard?, image: PileDragImage)?
+    private var pileDrag: (displayID: CGDirectDisplayID, cards: [any StackedCaptureCard], trail: DragTrail, dropGuard: DropGuard?, image: PileDragImage)?
     private var pileReturning = false
+    /// Active tray/border grip views currently hovered, keyed by display.
+    private var hoveredGrips: [CGDirectDisplayID: Set<ObjectIdentifier>] = [:]
 
     /// Locks or unlocks all visible capture cards. The shortcut is a no-op
     /// when there is no pile to keep on screen.
@@ -234,8 +238,18 @@ final class CaptureCardStack {
             x: event.locationInWindow.x + window.frame.minX,
             y: event.locationInWindow.y + window.frame.minY
         )
+        let leaderRect = lifted
+            .min {
+                let a = Self.photoRect(of: $0.stackFrame.isEmpty ? $0.frame : $0.stackFrame)
+                let b = Self.photoRect(of: $1.stackFrame.isEmpty ? $1.frame : $1.stackFrame)
+                return hypot(a.midX - pointer.x, a.midY - pointer.y) < hypot(b.midX - pointer.x, b.midY - pointer.y)
+            }
+            .map { Self.photoRect(of: $0.stackFrame.isEmpty ? $0.frame : $0.stackFrame) }
+
+        clearTrayHover(on: displayID)
         let image = PileDragImage(cards: pictures, pointer: pointer)
-        pileDrag = (lifted, DragTrail(), DropGuard(over: Self.returnArea(around: first)), image)
+        pileDrag = (displayID, lifted, DragTrail(), DropGuard(over: Self.returnArea(around: first)), image)
+        trays[displayID]?.setPileDragging(true, targetRect: leaderRect)
         for card in lifted { card.beginPileDrag() }
     }
 
@@ -251,7 +265,10 @@ final class CaptureCardStack {
         pileDrag = nil
         drag.trail.finish()
         drag.dropGuard?.remove()
-        let finish = { for card in drag.cards { card.endPileDrag(dropped: dropped) } }
+        let finish = { [weak self] in
+            for card in drag.cards { card.endPileDrag(dropped: dropped) }
+            self?.trays[drag.displayID]?.setPileDragging(false)
+        }
         if dropped {
             drag.image.pop(then: finish)
         } else {
@@ -260,6 +277,47 @@ final class CaptureCardStack {
                 self?.pileReturning = false
                 finish()
             }
+        }
+    }
+
+    /// Returns the tray currently managing `screen`, if any.
+    func tray(on screen: NSScreen) -> CardTray? {
+        trays[screen.displayID]
+    }
+
+    func setGripHovered(_ hovering: Bool, source: ObjectIdentifier, on displayID: CGDirectDisplayID) {
+        guard pileDrag == nil else {
+            clearTrayHover(on: displayID)
+            return
+        }
+        var active = hoveredGrips[displayID] ?? []
+        let wasHovered = !active.isEmpty
+        if hovering {
+            active.insert(source)
+        } else {
+            active.remove(source)
+        }
+        if active.isEmpty {
+            hoveredGrips[displayID] = nil
+        } else {
+            hoveredGrips[displayID] = active
+        }
+        let isNowHovered = !active.isEmpty
+        guard isNowHovered != wasHovered else { return }
+        applyTrayHover(isNowHovered, on: displayID)
+    }
+
+    func clearTrayHover(on displayID: CGDirectDisplayID) {
+        let hadHover = hoveredGrips.removeValue(forKey: displayID)?.isEmpty == false
+        if hadHover || trays[displayID]?.isHovering == true {
+            applyTrayHover(false, on: displayID)
+        }
+    }
+
+    private func applyTrayHover(_ hovering: Bool, on displayID: CGDirectDisplayID) {
+        trays[displayID]?.setHovering(hovering)
+        for card in cards where card.stackScreen.displayID == displayID {
+            card.setTrayHovered(hovering)
         }
     }
 
@@ -387,6 +445,8 @@ final class PileGripView: NSView, NSDraggingSource {
     /// The remaining border area starts a drag of the whole pile.
     private let excludedRect: CGRect?
     private var mouseDownEvent: NSEvent?
+    private var hoverTrackingArea: NSTrackingArea?
+    private var isPointerInsideGrip = false
 
     init(frame: NSRect, displayID: CGDirectDisplayID, excludedRect: CGRect? = nil) {
         self.displayID = displayID
@@ -401,6 +461,58 @@ final class PileGripView: NSView, NSDraggingSource {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverTrackingArea { removeTrackingArea(hoverTrackingArea) }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        hoverTrackingArea = area
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil {
+            setPointerHover(false)
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        updateHover(for: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateHover(for: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        setPointerHover(false)
+    }
+
+    private func updateHover(for event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        let inside = isPileDragTarget(at: local)
+        setPointerHover(inside)
+        if inside, mouseDownEvent == nil {
+            NSCursor.openHand.set()
+        }
+    }
+
+    private func setPointerHover(_ hovered: Bool) {
+        guard hovered != isPointerInsideGrip else { return }
+        isPointerInsideGrip = hovered
+        if hovered {
+            NSCursor.openHand.set()
+        } else {
+            NSCursor.arrow.set()
+        }
+        CaptureCardStack.shared.setGripHovered(hovered, source: ObjectIdentifier(self), on: displayID)
+    }
 
     override func resetCursorRects() {
         guard let excludedRect else {
@@ -429,6 +541,7 @@ final class PileGripView: NSView, NSDraggingSource {
 
     override func mouseDown(with event: NSEvent) {
         mouseDownEvent = event
+        NSCursor.closedHand.set()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -437,11 +550,17 @@ final class PileGripView: NSView, NSDraggingSource {
         let dy = event.locationInWindow.y - start.locationInWindow.y
         guard hypot(dx, dy) >= Self.dragStartThreshold else { return }
         mouseDownEvent = nil
+        setPointerHover(false)
         CaptureCardStack.shared.beginPileDrag(on: displayID, from: self, event: start)
     }
 
     override func mouseUp(with event: NSEvent) {
         mouseDownEvent = nil
+        if isPointerInsideGrip {
+            NSCursor.openHand.set()
+        } else {
+            NSCursor.arrow.set()
+        }
     }
 
     func draggingSession(

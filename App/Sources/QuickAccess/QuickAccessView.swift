@@ -112,8 +112,8 @@ struct QuickAccessView: View {
             .overlay(thumbnailShape.stroke(Color.primary.opacity(0.14), lineWidth: 0.5))
             .contentShape(thumbnailShape)
             // The whole card is a drag source, so the capture can be dropped
-            // straight into a chat or another app. Double-click opens the
-            // preview.
+            // straight into a chat or another app. Single click opens the
+            // centered preview.
             .overlay {
                 QuickAccessDragSourceView(
                     thumbnail: thumbnail,
@@ -125,16 +125,16 @@ struct QuickAccessView: View {
                         if dropped { didDropDragFile = true }
                         onDragEnded(dropped)
                     },
-                    onDoubleClick: onPreview
+                    onClick: onPreview
                 )
                 // Not disabled on drag errors: the provider then returns
-                // nil (no drag) and double-click must keep working.
+                // nil (no drag) and click-to-preview must keep working.
                 .accessibilityHidden(true)
             }
             .shadow(color: .black.opacity(0.28), radius: 7, y: 3)
-            .help("Drag to drop into another app. Double-click to preview")
+            .help("Click to preview. Drag to drop into another app")
             .accessibilityLabel(Text("Screenshot preview"))
-            .accessibilityHint(Text("Double-click to enlarge preview"))
+            .accessibilityHint(Text("Click to enlarge preview"))
             .overlay(alignment: .topTrailing) {
                 if isRevealed {
                     GlassCloseButton(action: onClose)
@@ -173,7 +173,9 @@ struct QuickAccessView: View {
             return preparedDragFileURL
         }
 
-        prepareDragFileIfNeeded()
+        // Cancel any in-flight background preparation so we do not write a duplicate file.
+        dragPreparationTask?.cancel()
+        dragPreparationTask = nil
 
         do {
             let url = try dragFileStore.fileURL(

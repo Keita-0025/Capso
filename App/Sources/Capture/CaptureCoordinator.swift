@@ -28,6 +28,12 @@ final class CaptureCoordinator {
     private var reopenLastClosedQuickAccess: (() -> Void)?
     /// Maximum previews kept on-screen. Oldest is evicted when exceeded.
     private var quickAccessPreviewWindow: QuickAccessPreviewWindow?
+    private weak var previewedQuickAccessWindow: QuickAccessWindow?
+    /// Prevents a click on the already-previewed card from immediately reopening
+    /// the preview after the local mouseDown monitor dismissed it.
+    private var suppressedPreviewClickTarget: ObjectIdentifier?
+    private var suppressedClickMonitors: [Any] = []
+    var activeQuickAccessPreviewWindowForTesting: QuickAccessPreviewWindow? { quickAccessPreviewWindow }
     private(set) var annotationWindow: AnnotationEditorWindow?
     private var inlineAnnotationWindow: InlineAnnotationEditorWindow?
     private var allInOneToolbarWindow: CaptureAllInOneToolbarWindow?
@@ -1101,6 +1107,7 @@ final class CaptureCoordinator {
     func withQuickAccessHidden<T>(_ operation: () throws -> T) rethrows -> T {
         // A selection's light from a capture just before must not be in this one.
         SelectionFlash.dismissAll()
+        quickAccessPreviewWindow?.closeImmediately()
         // The pile's frame may still be fading after its last card left.
         CaptureCardStack.shared.hideTrays()
         defer { CaptureCardStack.shared.unhideTrays() }
@@ -1120,6 +1127,7 @@ final class CaptureCoordinator {
 
     func withQuickAccessHidden<T>(_ operation: @MainActor () async throws -> T) async rethrows -> T {
         SelectionFlash.dismissAll()
+        quickAccessPreviewWindow?.closeImmediately()
         CaptureCardStack.shared.hideTrays()
         defer { CaptureCardStack.shared.unhideTrays() }
         let visibleWindows = quickAccessWindows.filter(\.isVisible)
@@ -1926,7 +1934,7 @@ final class CaptureCoordinator {
         }
         window.onPreview = { [weak self, weak window] in
             guard let self, let window else { return }
-            self.openQuickAccessPreview(result, anchorScreen: window.targetScreen)
+            self.openQuickAccessPreview(result, sourceWindow: window)
         }
         window.onPin = { [weak self, weak window] in
             guard let self, let window else { return }
@@ -2028,6 +2036,7 @@ final class CaptureCoordinator {
     }
 
     func closeAllQuickAccess() {
+        quickAccessPreviewWindow?.dismiss()
         let windows = quickAccessWindows
         quickAccessWindows = []
         windows.forEach {
@@ -2042,20 +2051,80 @@ final class CaptureCoordinator {
         reopen?()
     }
 
-    private func openQuickAccessPreview(_ result: CaptureResult, anchorScreen: NSScreen?) {
-        quickAccessPreviewWindow?.close()
-        let previewWindow = QuickAccessPreviewWindow(image: result.image, anchorScreen: anchorScreen)
-        previewWindow.onClose = { [weak self, weak previewWindow] in
+    private func openQuickAccessPreview(_ result: CaptureResult, sourceWindow: QuickAccessWindow) {
+        let sourceID = ObjectIdentifier(sourceWindow)
+        if suppressedPreviewClickTarget == sourceID {
+            clearSuppressedPreviewClick()
+            return
+        }
+        if let existing = quickAccessPreviewWindow, previewedQuickAccessWindow === sourceWindow {
+            existing.dismiss()
+            return
+        }
+
+        clearSuppressedPreviewClick()
+        quickAccessPreviewWindow?.closeImmediately()
+        let previewWindow = QuickAccessPreviewWindow(image: result.image, anchorScreen: sourceWindow.targetScreen)
+        previewWindow.returnRectProvider = { [weak sourceWindow] in
+            guard let sourceWindow, sourceWindow.isVisible else { return nil }
+            return CaptureCardStack.photoRect(of: sourceWindow.frame)
+        }
+        previewWindow.onDismissedByLocalClick = { [weak self, weak sourceWindow] clickedWindow in
+            guard let self, let sourceWindow, clickedWindow === sourceWindow else { return }
+            self.suppressNextPreviewClick(for: ObjectIdentifier(sourceWindow))
+        }
+        previewWindow.onClose = { [weak self, weak previewWindow, weak sourceWindow] in
+            sourceWindow?.setPreviewActive(false)
             guard let self, self.quickAccessPreviewWindow === previewWindow else { return }
             self.quickAccessPreviewWindow = nil
+            self.previewedQuickAccessWindow = nil
         }
         quickAccessPreviewWindow = previewWindow
-        previewWindow.show()
+        previewedQuickAccessWindow = sourceWindow
+        sourceWindow.setPreviewActive(true)
+        previewWindow.show(from: CaptureCardStack.photoRect(of: sourceWindow.frame))
+    }
+
+    private func suppressNextPreviewClick(for windowID: ObjectIdentifier) {
+        clearSuppressedPreviewClick()
+        suppressedPreviewClickTarget = windowID
+        let scheduleClear: @MainActor () -> Void = { [weak self] in
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.suppressedPreviewClickTarget == windowID else { return }
+                self.clearSuppressedPreviewClick()
+            }
+        }
+        let local = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { event in
+            scheduleClear()
+            return event
+        }
+        if let local {
+            suppressedClickMonitors.append(local)
+        }
+        let global = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
+            Task { @MainActor in
+                scheduleClear()
+            }
+        }
+        if let global {
+            suppressedClickMonitors.append(global)
+        }
+    }
+
+    private func clearSuppressedPreviewClick() {
+        suppressedPreviewClickTarget = nil
+        for monitor in suppressedClickMonitors {
+            NSEvent.removeMonitor(monitor)
+        }
+        suppressedClickMonitors.removeAll()
     }
 
     /// Remove a specific preview from the stack and close it, then slide the
     /// remaining previews on the same screen down to collapse the gap.
     private func dismissQuickAccessWindow(_ window: QuickAccessWindow) {
+        if previewedQuickAccessWindow === window {
+            quickAccessPreviewWindow?.dismiss()
+        }
         guard let idx = quickAccessWindows.firstIndex(where: { $0 === window }) else {
             return
         }

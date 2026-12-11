@@ -41,7 +41,13 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     private var autoDismissTimer: Timer?
     private var isHovering = false
+    private var isTrayHovered = false
+    private var isPreviewActive = false
     private var alphaValueBeforeDrag: CGFloat?
+
+    private var shouldPauseAutoDismiss: Bool {
+        isHovering || isTrayHovered || isPreviewActive || alphaValueBeforeDrag != nil || CaptureCardStack.shared.isLocked
+    }
     private var transitionWindow: QuickAccessTransitionWindow?
     private(set) var stackFrame: CGRect = .zero
     private var closeAnimationID = UUID()
@@ -165,6 +171,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
                 frame: bounds,
                 displayID: targetScreen.displayID,
                 excludedRect: CaptureCardStack.photoRect(of: CGRect(origin: .zero, size: bounds.size))
+                    .insetBy(dx: CardTray.photoCutoutInsetX, dy: CardTray.photoCutoutInsetY)
             )
             pileGrip.autoresizingMask = [.width, .height]
             contentView.addSubview(pileGrip)
@@ -179,6 +186,10 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     private func hideDuringExternalDrag() {
         guard !isClosing, alphaValueBeforeDrag == nil else { return }
         stopAutoDismissTimer()
+        if isTrayHovered {
+            isTrayHovered = false
+            resetTrayHoverTransform()
+        }
         alphaValueBeforeDrag = alphaValue
         alphaValue = 0
         ignoresMouseEvents = true
@@ -190,6 +201,21 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     func endPileDrag(dropped: Bool) {
         finishExternalDrag(dropped: dropped)
+    }
+
+    func setTrayHovered(_ hovering: Bool) {
+        guard !isClosing else { return }
+        guard isTrayHovered != hovering else { return }
+        isTrayHovered = hovering
+        updateAutoDismissForPauseState()
+        animateTrayHoverTransform(hovered: hovering)
+    }
+
+    func setPreviewActive(_ active: Bool) {
+        guard !isClosing else { return }
+        guard isPreviewActive != active else { return }
+        isPreviewActive = active
+        updateAutoDismissForPauseState()
     }
 
     private func finishExternalDrag(dropped: Bool) {
@@ -205,11 +231,45 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     private func hoverChanged(_ hovering: Bool) {
         isHovering = hovering
         guard !isClosing, alphaValueBeforeDrag == nil else { return }
-        if hovering {
+        updateAutoDismissForPauseState()
+    }
+
+    private func updateAutoDismissForPauseState() {
+        guard !isClosing else { return }
+        if shouldPauseAutoDismiss {
             stopAutoDismissTimer()
         } else {
             scheduleAutoDismissTimerIfNeeded()
         }
+    }
+
+    private func animateTrayHoverTransform(hovered: Bool) {
+        guard let layer = contentView?.layer,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let bounds = layer.bounds
+        let target: CATransform3D
+        if hovered {
+            let scale: CGFloat = 1.02
+            var t = CGAffineTransform(translationX: bounds.midX, y: bounds.midY)
+            t = t.scaledBy(x: scale, y: scale)
+            t = t.translatedBy(x: -bounds.midX, y: -bounds.midY)
+            target = CATransform3DMakeAffineTransform(t)
+        } else {
+            target = CATransform3DIdentity
+        }
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = layer.presentation()?.transform ?? layer.transform
+        animation.toValue = target
+        animation.duration = hovered ? 0.18 : 0.22
+        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.transform = target
+        layer.add(animation, forKey: "trayHover")
+    }
+
+    private func resetTrayHoverTransform() {
+        guard let layer = contentView?.layer else { return }
+        layer.removeAnimation(forKey: "trayHover")
+        layer.transform = CATransform3DIdentity
     }
 
     private func showAfterExternalDrag() {
@@ -217,7 +277,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         alphaValue = alphaValueBeforeDrag ?? 1
         alphaValueBeforeDrag = nil
         ignoresMouseEvents = false
-        scheduleAutoDismissTimerIfNeeded()
+        updateAutoDismissForPauseState()
     }
 
     func show(from sourceFrame: NSRect? = nil) {
@@ -332,6 +392,9 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     override func close() {
         guard !isClosing else { return }
         isClosing = true
+        isTrayHovered = false
+        isPreviewActive = false
+        resetTrayHoverTransform()
         CaptureCardStack.shared.remove(self)
         ignoresMouseEvents = true
         alphaValueBeforeDrag = nil
@@ -484,27 +547,21 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     private func scheduleAutoDismissTimerIfNeeded() {
         stopAutoDismissTimer()
-        guard !isClosing, alphaValueBeforeDrag == nil, settings.quickAccessAutoClose,
-              !CaptureCardStack.shared.isLocked else { return }
+        guard !isClosing, !shouldPauseAutoDismiss, settings.quickAccessAutoClose else { return }
 
         autoDismissTimer = Timer.scheduledTimer(
             withTimeInterval: TimeInterval(settings.quickAccessAutoCloseInterval),
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.isClosing, self.alphaValueBeforeDrag == nil,
-                      !CaptureCardStack.shared.isLocked else { return }
+                guard let self, !self.isClosing, !self.shouldPauseAutoDismiss else { return }
                 self.onClose?()
             }
         }
     }
 
     func lockChanged() {
-        if CaptureCardStack.shared.isLocked {
-            stopAutoDismissTimer()
-        } else if !isClosing, alphaValueBeforeDrag == nil, !isHovering {
-            scheduleAutoDismissTimerIfNeeded()
-        }
+        updateAutoDismissForPauseState()
     }
 
     private func stopAutoDismissTimer() {

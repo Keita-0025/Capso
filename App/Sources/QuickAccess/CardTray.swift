@@ -1,6 +1,7 @@
 // App/Sources/QuickAccess/CardTray.swift
 import AppKit
 import QuartzCore
+import SwiftUI
 
 /// A frame of soft white light around the pile of capture cards on one
 /// screen, with a fainter white edge round each photo so it is clear
@@ -12,17 +13,26 @@ import QuartzCore
 @MainActor
 final class CardTray {
     /// Space between the photos and the frame.
-    static let padding: CGFloat = 16
+    static let padding: CGFloat = 20
     /// Space between a photo and its own edge of light.
     static let photoGap: CGFloat = 3
+    /// Cutout margin around each photo so hovering a card (which lifts it by 2pt)
+    /// never flickers against the tray grip area.
+    static let photoCutoutInsetX: CGFloat = -2
+    static let photoCutoutInsetY: CGFloat = -3
 
     typealias Photo = (id: ObjectIdentifier, rect: CGRect)
 
     private let window: NSPanel
     /// An invisible pane over the frame; dragging the frame moves the pile.
     private let grip: NSPanel
+    private let backdrop = CAShapeLayer()
     private let shade = CAShapeLayer()
     private let line = CAShapeLayer()
+    private let hoverOrbiterShade = CAShapeLayer()
+    private let hoverOrbiterLine = CAShapeLayer()
+    /// Floating Liquid Glass pill shown while hovering a multi-card tray.
+    private var badgeWindow: NSPanel?
     /// The edge round each photo, drawn the same two ways but fainter.
     /// Each photo has its own pair, so each can move from where it is shown.
     private var photoEdges: [ObjectIdentifier: (shade: CAShapeLayer, line: CAShapeLayer)] = [:]
@@ -41,6 +51,7 @@ final class CardTray {
     private var isClosing = false
     /// True while a capture is taken: the frame stays off the screen.
     private var isHidden = false
+    private var isDraggingPile = false
     /// Changes with every close and every new arrival, so a late fade-out
     /// finish from an earlier close does nothing.
     private var closeID = UUID()
@@ -48,16 +59,30 @@ final class CardTray {
     /// before they run.
     private var streaks: [CAShapeLayer] = []
     private(set) var isLocked = false
+    private(set) var isHovering = false
+    var isLightningActiveForTesting: Bool { crackleTimer != nil }
+    /// The lightning on the frame's line while locked: two jagged white
+    /// strands redrawn on a timer, wild for a moment as the lock takes hold,
+    /// then a quiet fizz along the white frame.
+    private let bolts = [CAShapeLayer(), CAShapeLayer()]
+    private var crackleTimer: Timer?
+    private var lockedAt: CFTimeInterval = 0
 
     private static let restOpacity: Float = 0.85
     private static let restWidth: CGFloat = 2
     private static let restBloom: CGFloat = 8
+    private static let hoverOpacity: Float = 1.0
+    private static let hoverWidth: CGFloat = 3.2
+    private static let hoverBloom: CGFloat = 16
     private static var cornerRadius: CGFloat { CaptureCardStack.photoCornerRadius + padding }
     private static let photoOpacity: Float = 0.6
     private static let photoWidth: CGFloat = 1.2
+    private static let photoHoverOpacity: Float = 1.0
+    private static let photoHoverWidth: CGFloat = 2.0
     private static var photoRadius: CGFloat { CaptureCardStack.photoCornerRadius + photoGap }
-    private static let gripReach: CGFloat = 8
-    private static let lockedColor = NSColor(red: 0.95, green: 0.84, blue: 0.56, alpha: 1)
+    static let gripReach: CGFloat = 12
+    /// How long the lightning stays wild after the lock takes hold.
+    private static let strikeDuration: CFTimeInterval = 0.55
     /// How far behind its photo a chasing edge runs.
     private static let chaseLag: CFTimeInterval = 0.12
 
@@ -107,6 +132,13 @@ final class CardTray {
         root = view.layer ?? CALayer()
         scale = screen.backingScaleFactor
 
+        // Subtle luminous veil inside the frame while hovering to drag all.
+        backdrop.fillColor = NSColor.white.withAlphaComponent(0.08).cgColor
+        backdrop.strokeColor = nil
+        backdrop.opacity = 0
+        backdrop.contentsScale = scale
+        root.addSublayer(backdrop)
+
         // A dark pass under the light keeps it readable over white.
         shade.strokeColor = NSColor.black.withAlphaComponent(0.4).cgColor
         shade.lineWidth = Self.restWidth + 1.5
@@ -125,51 +157,457 @@ final class CardTray {
             layer.opacity = Self.restOpacity
             root.addSublayer(layer)
         }
+
+        // Seamless orbiting streak around the outer frame while hovered.
+        hoverOrbiterShade.strokeColor = NSColor.black.withAlphaComponent(0.35).cgColor
+        hoverOrbiterShade.lineWidth = 5.5
+        hoverOrbiterShade.shadowColor = NSColor.black.cgColor
+        hoverOrbiterShade.shadowOpacity = 0.5
+        hoverOrbiterShade.shadowRadius = 4
+        hoverOrbiterLine.strokeColor = NSColor.white.cgColor
+        hoverOrbiterLine.lineWidth = 3.5
+        hoverOrbiterLine.shadowColor = NSColor.white.cgColor
+        hoverOrbiterLine.shadowOpacity = 1
+        hoverOrbiterLine.shadowRadius = 14
+        for layer in [hoverOrbiterShade, hoverOrbiterLine] {
+            layer.fillColor = nil
+            layer.lineCap = .round
+            layer.lineJoin = .round
+            layer.shadowOffset = .zero
+            layer.contentsScale = scale
+            layer.opacity = 0
+            root.addSublayer(layer)
+        }
+
+        for bolt in bolts {
+            bolt.fillColor = nil
+            bolt.strokeColor = NSColor.white.cgColor
+            bolt.lineJoin = .miter
+            bolt.lineCap = .round
+            bolt.shadowColor = NSColor.white.cgColor
+            bolt.shadowOpacity = 1
+            bolt.shadowOffset = .zero
+            bolt.contentsScale = scale
+            bolt.opacity = 0
+            root.addSublayer(bolt)
+        }
     }
 
     private var photoLayers: [CAShapeLayer] {
         photoEdges.values.flatMap { [$0.shade, $0.line] }
     }
 
+    private var currentRestOpacity: Float { isHovering ? Self.hoverOpacity : Self.restOpacity }
+    private var currentRestWidth: CGFloat { isHovering ? Self.hoverWidth : Self.restWidth }
+    private var currentRestBloom: CGFloat { isHovering ? Self.hoverBloom : Self.restBloom }
+    private var currentPhotoOpacity: Float { isHovering ? Self.photoHoverOpacity : Self.photoOpacity }
+    private var currentPhotoWidth: CGFloat { isHovering ? Self.photoHoverWidth : Self.photoWidth }
+    private var currentPhotoBloom: CGFloat { isHovering ? 8 : 4 }
+
     private func makePhotoEdge() -> (shade: CAShapeLayer, line: CAShapeLayer) {
         let shade = CAShapeLayer()
         shade.strokeColor = NSColor.black.withAlphaComponent(0.3).cgColor
-        shade.lineWidth = Self.photoWidth + 1.5
+        shade.lineWidth = currentPhotoWidth + 1.5
         shade.shadowColor = NSColor.black.cgColor
         shade.shadowOpacity = 0.4
         shade.shadowRadius = 2
         let line = CAShapeLayer()
-        let color = isLocked ? Self.lockedColor : NSColor.white
-        line.strokeColor = color.cgColor
-        line.lineWidth = Self.photoWidth
-        line.shadowColor = color.cgColor
+        line.strokeColor = NSColor.white.cgColor
+        line.lineWidth = currentPhotoWidth
+        line.shadowColor = NSColor.white.cgColor
         line.shadowOpacity = 1
-        line.shadowRadius = 4
+        line.shadowRadius = currentPhotoBloom
         for layer in [shade, line] {
             layer.fillColor = nil
             layer.shadowOffset = .zero
             layer.contentsScale = scale
-            layer.opacity = Self.photoOpacity
-            root.addSublayer(layer)
+            layer.opacity = currentPhotoOpacity
+            root.insertSublayer(layer, below: hoverOrbiterShade)
         }
         return (shade, line)
     }
 
-    /// Tints the frame and photo edges pale gold while the pile is locked.
+    /// Charges the white frame with crackling white lightning while locked,
+    /// and lets the lightning fade away on unlock.
     func setLocked(_ locked: Bool) {
         guard locked != isLocked else { return }
         isLocked = locked
-        let color = (locked ? Self.lockedColor : NSColor.white).cgColor
-        for layer in [line] + photoEdges.values.map(\.line) {
-            for key in ["strokeColor", "shadowColor"] {
-                let change = CABasicAnimation(keyPath: key)
-                change.fromValue = layer.presentation()?.value(forKeyPath: key)
-                change.toValue = color
-                change.duration = 0.25
-                layer.add(change, forKey: key)
+        if locked {
+            if !isClosing && !isHidden && !isDraggingPile {
+                startCrackle(strike: true)
             }
-            layer.strokeColor = color
-            layer.shadowColor = color
+        } else {
+            stopCrackle(fade: true)
+        }
+    }
+
+    private func startCrackle(strike: Bool) {
+        crackleTimer?.invalidate()
+        lockedAt = strike ? CACurrentMediaTime() : 0
+        for bolt in bolts {
+            bolt.removeAnimation(forKey: "fadeOut")
+            bolt.removeAnimation(forKey: "close")
+            bolt.opacity = 1
+        }
+        if strike {
+            // The white frame flares as the lightning strikes it.
+            let flare = CAKeyframeAnimation(keyPath: "shadowRadius")
+            flare.values = [currentRestBloom, 22, currentRestBloom]
+            flare.keyTimes = [0, 0.1, 1]
+            flare.duration = 0.6
+            line.add(flare, forKey: "strike")
+        }
+        crackle()
+        let timer = Timer(timeInterval: 0.07, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.crackle() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        crackleTimer = timer
+    }
+
+    private func stopCrackle(fade: Bool = false) {
+        crackleTimer?.invalidate()
+        crackleTimer = nil
+        guard fade else {
+            for bolt in bolts { bolt.opacity = 0 }
+            return
+        }
+        for bolt in bolts {
+            let out = CABasicAnimation(keyPath: "opacity")
+            out.fromValue = bolt.presentation()?.opacity ?? bolt.opacity
+            out.toValue = 0
+            out.duration = 0.25
+            bolt.opacity = 0
+            bolt.add(out, forKey: "fadeOut")
+        }
+    }
+
+    /// Redraws the lightning round where the frame is on screen right now,
+    /// so it rides along as the frame stretches or shrinks.
+    private func crackle() {
+        guard let shown = (line.presentation()?.path ?? line.path)?.boundingBoxOfPath,
+              !shown.isEmpty else { return }
+        let age = CACurrentMediaTime() - lockedAt
+        let striking = age < Self.strikeDuration
+        // Wild at first, easing down to a fizz that only just leaves the line.
+        let wild = striking ? 1 - age / Self.strikeDuration : 0
+        let amplitude = CGFloat(1.1 + 6 * wild)
+        let radius = min(Self.cornerRadius, shown.width / 2, shown.height / 2)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, bolt) in bolts.enumerated() {
+            let path = Self.jaggedOutline(
+                shown,
+                radius: radius,
+                amplitude: amplitude * (index == 0 ? 1 : 0.6),
+                step: striking ? 7 : 9
+            )
+            bolt.path = path
+            bolt.lineWidth = index == 0 ? (striking ? 2.2 : 1.4) : 1
+            bolt.shadowRadius = striking ? 10 : 5
+            bolt.opacity = index == 0 ? (striking ? 1 : 0.9) : (striking ? 0.8 : 0.45)
+        }
+        CATransaction.commit()
+    }
+
+    /// The rounded outline of `rect`, broken into a zigzag that strays up
+    /// to `amplitude` either side of the line every `step` points.
+    private static func jaggedOutline(_ rect: CGRect, radius r: CGFloat, amplitude: CGFloat, step: CGFloat) -> CGPath {
+        var points: [CGPoint] = []
+        var offset: CGFloat = 0
+        func add(_ point: CGPoint, normal: CGPoint) {
+            // Each kink leans partly on the last, so the bolt wanders rather
+            // than buzzing.
+            offset = offset * 0.35 + CGFloat.random(in: -1...1) * amplitude * 0.65
+            points.append(CGPoint(x: point.x + normal.x * offset, y: point.y + normal.y * offset))
+        }
+        func edge(from a: CGPoint, to b: CGPoint, normal: CGPoint) {
+            let length = hypot(b.x - a.x, b.y - a.y)
+            let count = max(1, Int(length / step))
+            for i in 0..<count {
+                let t = CGFloat(i) / CGFloat(count)
+                add(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t), normal: normal)
+            }
+        }
+        func arc(center: CGPoint, from start: CGFloat) {
+            let count = max(1, Int(r * .pi / 2 / step))
+            for i in 0..<count {
+                let angle = start - CGFloat(i) / CGFloat(count) * .pi / 2
+                let normal = CGPoint(x: cos(angle), y: sin(angle))
+                add(CGPoint(x: center.x + normal.x * r, y: center.y + normal.y * r), normal: normal)
+            }
+        }
+        let (minX, maxX, minY, maxY) = (rect.minX, rect.maxX, rect.minY, rect.maxY)
+        edge(from: CGPoint(x: minX + r, y: maxY), to: CGPoint(x: maxX - r, y: maxY), normal: CGPoint(x: 0, y: 1))
+        arc(center: CGPoint(x: maxX - r, y: maxY - r), from: .pi / 2)
+        edge(from: CGPoint(x: maxX, y: maxY - r), to: CGPoint(x: maxX, y: minY + r), normal: CGPoint(x: 1, y: 0))
+        arc(center: CGPoint(x: maxX - r, y: minY + r), from: 0)
+        edge(from: CGPoint(x: maxX - r, y: minY), to: CGPoint(x: minX + r, y: minY), normal: CGPoint(x: 0, y: -1))
+        arc(center: CGPoint(x: minX + r, y: minY + r), from: -.pi / 2)
+        edge(from: CGPoint(x: minX, y: minY + r), to: CGPoint(x: minX, y: maxY - r), normal: CGPoint(x: -1, y: 0))
+        arc(center: CGPoint(x: minX + r, y: maxY - r), from: .pi)
+        let path = CGMutablePath()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() { path.addLine(to: point) }
+        path.closeSubpath()
+        return path
+    }
+
+    /// Returns whether `screenPoint` falls in the outer frame or gaps between
+    /// photos (excluding the photo rectangles themselves).
+    func containsTrayHitPoint(_ screenPoint: CGPoint) -> Bool {
+        guard !rect.isEmpty, !isClosing, !isHidden else { return false }
+        let hitRect = rect.insetBy(dx: -Self.gripReach, dy: -Self.gripReach)
+        guard hitRect.contains(screenPoint) else { return false }
+        return !photos.contains {
+            $0.rect.insetBy(dx: Self.photoCutoutInsetX, dy: Self.photoCutoutInsetY).contains(screenPoint)
+        }
+    }
+
+    /// Highlights the frame, every photo edge, and a subtle multi-card pill
+    /// while the pointer hovers any tray grip area.
+    func setHovering(_ hovering: Bool) {
+        let effective = hovering && !isClosing && !isHidden && !isDraggingPile && !rect.isEmpty
+        guard effective != isHovering else { return }
+        isHovering = effective
+        animateHoverAppearance(hovered: effective)
+        updateBadge()
+    }
+
+    private func animateHoverAppearance(hovered: Bool) {
+        let duration: CFTimeInterval = hovered ? 0.18 : 0.24
+        let timing = CAMediaTimingFunction(name: .easeOut)
+
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(duration)
+        CATransaction.setAnimationTimingFunction(timing)
+
+        backdrop.opacity = hovered ? 1 : 0
+        line.opacity = currentRestOpacity
+        line.lineWidth = currentRestWidth
+        line.shadowRadius = currentRestBloom
+        shade.opacity = currentRestOpacity
+        shade.lineWidth = currentRestWidth + 1.5
+        if !rect.isEmpty {
+            line.shadowPath = shadowPath(for: rect, layer: line)
+            shade.shadowPath = shadowPath(for: rect, layer: shade)
+        }
+
+        for edge in photoEdges.values {
+            edge.line.opacity = currentPhotoOpacity
+            edge.line.lineWidth = currentPhotoWidth
+            edge.line.shadowRadius = currentPhotoBloom
+            edge.shade.opacity = currentPhotoOpacity
+            edge.shade.lineWidth = currentPhotoWidth + 1.5
+        }
+        CATransaction.commit()
+
+        if hovered {
+            startHoverOrbiter()
+        } else {
+            stopHoverOrbiter()
+        }
+    }
+
+    private func updateHoverOrbiterPath() {
+        guard !rect.isEmpty else { return }
+        let local = rect.offsetBy(dx: -screenOrigin.x, dy: -screenOrigin.y)
+        let single = SelectionFlash.edgePath(local, cornerRadius: Self.cornerRadius)
+        let doubled = CGMutablePath()
+        doubled.addPath(single)
+        doubled.addPath(single)
+        hoverOrbiterShade.path = doubled
+        hoverOrbiterLine.path = doubled
+    }
+
+    private func startHoverOrbiter() {
+        guard !rect.isEmpty,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        updateHoverOrbiterPath()
+
+        let lapDuration: CFTimeInterval = 2.2
+        for layer in [hoverOrbiterShade, hoverOrbiterLine] {
+            layer.removeAnimation(forKey: "orbit")
+            layer.opacity = 1
+            let tail = CABasicAnimation(keyPath: "strokeStart")
+            tail.fromValue = 0.0
+            tail.toValue = 0.5
+            let head = CABasicAnimation(keyPath: "strokeEnd")
+            head.fromValue = 0.14
+            head.toValue = 0.64
+            let group = CAAnimationGroup()
+            group.animations = [tail, head]
+            group.duration = lapDuration
+            group.repeatCount = .infinity
+            group.timingFunction = CAMediaTimingFunction(name: .linear)
+            layer.add(group, forKey: "orbit")
+        }
+    }
+
+    private func stopHoverOrbiter() {
+        for layer in [hoverOrbiterShade, hoverOrbiterLine] {
+            layer.removeAnimation(forKey: "orbit")
+            layer.opacity = 0
+        }
+    }
+
+    private func updateBadge() {
+        guard isHovering, photos.count > 1, !rect.isEmpty, !isHidden, !isClosing, !isDraggingPile else {
+            hideBadge()
+            return
+        }
+        let pillView = CardTrayCountPill(count: photos.count)
+        let hosting = NSHostingView(rootView: pillView)
+        let size = hosting.fittingSize
+        let pillWidth = max(size.width, 50)
+        let pillHeight = max(size.height, 24)
+
+        var originY = rect.maxY - pillHeight / 2
+        if originY + pillHeight > screenFrame.maxY - 6 {
+            originY = rect.maxY - pillHeight - 4
+        }
+        let pillFrame = CGRect(
+            x: rect.midX - pillWidth / 2,
+            y: originY,
+            width: pillWidth,
+            height: pillHeight
+        )
+
+        if let existing = badgeWindow {
+            existing.contentView = hosting
+            existing.setFrame(pillFrame, display: true)
+            if !existing.isVisible {
+                existing.alphaValue = 0
+                existing.orderFrontRegardless()
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.16
+                    existing.animator().alphaValue = 1
+                }
+            }
+            return
+        }
+
+        let panel = NSPanel(
+            contentRect: pillFrame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.sharingType = .none
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.contentView = hosting
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        badgeWindow = panel
+
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.16
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    private func hideBadge() {
+        guard let panel = badgeWindow else { return }
+        badgeWindow = nil
+        panel.orderOut(nil)
+    }
+
+    /// Collapses the glowing frame out of the way while the pile is dragged,
+    /// and brings it back if the cards return.
+    func setPileDragging(_ dragging: Bool, targetRect: CGRect? = nil) {
+        guard dragging != isDraggingPile else { return }
+        isDraggingPile = dragging
+        if dragging {
+            setHovering(false)
+            hideBadge()
+            stopCrackle()
+            animateCollapseForDrag(targetRect: targetRect)
+        } else {
+            clearDragCollapseAnimations()
+            for layer in [shade, line] {
+                if !rect.isEmpty {
+                    layer.path = path(for: rect)
+                    layer.shadowPath = shadowPath(for: rect, layer: layer)
+                }
+                layer.opacity = currentRestOpacity
+            }
+            for edge in photoEdges.values {
+                for layer in [edge.shade, edge.line] {
+                    layer.opacity = currentPhotoOpacity
+                }
+            }
+            if !isClosing && !isHidden && !rect.isEmpty {
+                window.alphaValue = 0
+                showWindows()
+                if isLocked { startCrackle(strike: false) }
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.2
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    self.window.animator().alphaValue = 1
+                }
+            }
+        }
+    }
+
+    private func animateCollapseForDrag(targetRect: CGRect?) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              !rect.isEmpty,
+              let target = targetRect, !target.isEmpty else {
+            window.alphaValue = 0
+            return
+        }
+        let targetPath = path(for: target)
+        let duration: CFTimeInterval = 0.2
+        let timing = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
+
+        for layer in [shade, line] {
+            let fromPath = layer.presentation()?.path ?? layer.path ?? path(for: rect)
+            let shrink = CABasicAnimation(keyPath: "path")
+            shrink.fromValue = fromPath
+            shrink.toValue = targetPath
+            shrink.duration = duration
+            shrink.timingFunction = timing
+            shrink.fillMode = .forwards
+            shrink.isRemovedOnCompletion = false
+            layer.add(shrink, forKey: "dragCollapse")
+        }
+        let pulse = CAKeyframeAnimation(keyPath: "opacity")
+        pulse.values = [Float(1.0), Float(1.0), Float(0.0)]
+        pulse.keyTimes = [0, 0.35, 1]
+        pulse.duration = duration
+        pulse.fillMode = .forwards
+        pulse.isRemovedOnCompletion = false
+        line.add(pulse, forKey: "dragCollapseFade")
+        shade.add(pulse, forKey: "dragCollapseFade")
+        for edge in photoEdges.values {
+            for layer in [edge.shade, edge.line] {
+                layer.add(pulse, forKey: "dragCollapseFade")
+            }
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = duration
+            ctx.timingFunction = timing
+            self.window.animator().alphaValue = 0
+        }
+    }
+
+    private func clearDragCollapseAnimations() {
+        for layer in [shade, line] {
+            layer.removeAnimation(forKey: "dragCollapse")
+            layer.removeAnimation(forKey: "dragCollapseFade")
+        }
+        for edge in photoEdges.values {
+            for layer in [edge.shade, edge.line] {
+                layer.removeAnimation(forKey: "dragCollapseFade")
+            }
         }
     }
 
@@ -189,8 +627,13 @@ final class CardTray {
         let photosChanged = newPhotos.map(\.id) != photos.map(\.id) || newPhotos.map(\.rect) != photos.map(\.rect)
         guard target != rect || photosChanged || isClosing else { return }
         let frameMoves = target != rect || isClosing
+        let wasClosing = isClosing
         isClosing = false
         closeID = UUID()
+        if !isDraggingPile {
+            clearDragCollapseAnimations()
+            window.alphaValue = 1
+        }
         // Only a change of shape cuts short a flash still running round
         // the frame; a photo moving inside it leaves the flash be.
         if frameMoves {
@@ -199,13 +642,15 @@ final class CardTray {
                 ? CGRect(x: target.minX, y: target.minY, width: target.width, height: Self.cornerRadius * 2)
                 : rect
             rect = target
+            let targetPath = path(for: target)
+            backdrop.path = targetPath
             for layer in [shade, line] {
                 // Start from where the frame is on screen, even mid-move.
                 let shownPath = layer.presentation()?.path
                 let shownShadow = layer.presentation()?.shadowPath
                 layer.removeAnimation(forKey: "close")
-                layer.opacity = Self.restOpacity
-                layer.path = path(for: target)
+                layer.opacity = currentRestOpacity
+                layer.path = targetPath
                 layer.shadowPath = shadowPath(for: target, layer: layer)
                 guard duration > 0 else {
                     layer.removeAnimation(forKey: "grow")
@@ -224,11 +669,21 @@ final class CardTray {
                 group.timingFunction = timing
                 layer.add(group, forKey: "grow")
             }
+            if isHovering {
+                updateHoverOrbiterPath()
+            }
         }
         setPhotos(newPhotos, origins: origins, duration: duration, timing: timing)
+        if wasClosing {
+            for bolt in bolts { bolt.removeAnimation(forKey: "close") }
+        }
+        if isLocked, !isHidden, !isDraggingPile, crackleTimer == nil {
+            startCrackle(strike: false)
+        }
         grip.setFrame(rect.insetBy(dx: -Self.gripReach, dy: -Self.gripReach), display: false)
         if let view = grip.contentView { grip.invalidateCursorRects(for: view) }
-        if !isHidden { showWindows() }
+        if isHovering { updateBadge() }
+        if !isHidden, !isDraggingPile { showWindows() }
     }
 
     /// Moves each photo's edge to its new place. A photo that stays moves
@@ -263,7 +718,7 @@ final class CardTray {
             if !isNew, oldRects[photo.id] == photo.rect {
                 for layer in [edge.shade, edge.line] {
                     layer.removeAnimation(forKey: "close")
-                    layer.opacity = Self.photoOpacity
+                    layer.opacity = currentPhotoOpacity
                 }
                 continue
             }
@@ -275,7 +730,7 @@ final class CardTray {
                     ? photoPath(CGRect(x: photo.rect.midX - 2, y: photo.rect.midY - 2, width: 4, height: 4))
                     : layer.presentation()?.path ?? layer.path
                 layer.removeAnimation(forKey: "close")
-                layer.opacity = Self.photoOpacity
+                layer.opacity = currentPhotoOpacity
                 layer.path = toPath
                 guard duration > 0 else {
                     layer.removeAnimation(forKey: "move")
@@ -533,6 +988,10 @@ final class CardTray {
 
     /// Takes the tray away for good, as when it is replaced.
     func discard() {
+        setHovering(false)
+        hideBadge()
+        stopCrackle()
+        clearDragCollapseAnimations()
         dropStreaks()
         dropAllAfterimages()
         isClosing = true
@@ -549,14 +1008,18 @@ final class CardTray {
     /// Off the screen at once, as while a capture is taken.
     func hide() {
         isHidden = true
+        setHovering(false)
+        hideBadge()
+        stopCrackle()
         window.orderOut(nil)
         grip.orderOut(nil)
     }
 
     func unhide() {
         isHidden = false
-        guard !rect.isEmpty, !isClosing else { return }
+        guard !rect.isEmpty, !isClosing, !isDraggingPile else { return }
         showWindows()
+        if isLocked { startCrackle(strike: false) }
     }
 
     /// Fades the frame away; `completion` runs once it is gone unless a
@@ -564,6 +1027,10 @@ final class CardTray {
     func close(completion: @escaping () -> Void) {
         guard !isClosing else { return }
         isClosing = true
+        setHovering(false)
+        hideBadge()
+        stopCrackle()
+        clearDragCollapseAnimations()
         grip.orderOut(nil)
         dropStreaks()
         dropAllAfterimages()
@@ -574,7 +1041,7 @@ final class CardTray {
         fade.duration = 0.25
         fade.fillMode = .forwards
         fade.isRemovedOnCompletion = false
-        for layer in [shade, line] + photoLayers {
+        for layer in [backdrop, shade, line] + photoLayers + bolts {
             fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
             layer.add(fade, forKey: "close")
         }
@@ -585,9 +1052,15 @@ final class CardTray {
             self.photos = []
             for layer in self.photoLayers { layer.removeFromSuperlayer() }
             self.photoEdges.removeAll()
-            for layer in [self.shade, self.line] {
+            for layer in [self.backdrop, self.shade, self.line] {
                 layer.path = nil
                 layer.shadowPath = nil
+            }
+            self.stopCrackle()
+            for bolt in self.bolts {
+                bolt.removeAllAnimations()
+                bolt.path = nil
+                bolt.opacity = 0
             }
             completion()
         }
@@ -610,5 +1083,31 @@ final class CardTray {
             lineJoin: .round,
             miterLimit: 1
         )
+    }
+}
+
+// MARK: - Multi-card badge pill
+
+private struct CardTrayCountPill: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "square.stack.3d.up.fill")
+                .font(.system(size: 10, weight: .semibold))
+            Text("\(count)")
+                .font(.system(size: 11, weight: .bold))
+                .monospacedDigit()
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 9)
+        .frame(height: 22)
+        .liquidGlass(in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.white.opacity(0.65), lineWidth: 0.75)
+        )
+        .shadow(color: .white.opacity(0.45), radius: 6)
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
     }
 }

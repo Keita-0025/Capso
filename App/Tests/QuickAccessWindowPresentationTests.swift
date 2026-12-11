@@ -428,6 +428,194 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertFalse(preview.isVisible, "A card closed during async capture must not be restored")
     }
 
+    func testTrayHitAreaCoversOuterFrameAndGapsWithHoverLiftHeadroom() throws {
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let first = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let second = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.6)
+
+        let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: first.targetScreen))
+        let firstPhoto = CaptureCardStack.photoRect(of: first.stackFrame)
+        let secondPhoto = CaptureCardStack.photoRect(of: second.stackFrame)
+
+        XCTAssertFalse(tray.containsTrayHitPoint(CGPoint(x: firstPhoto.midX, y: firstPhoto.midY)))
+        XCTAssertFalse(tray.containsTrayHitPoint(CGPoint(x: secondPhoto.midX, y: secondPhoto.midY)))
+        // 2pt hover lift headroom above a photo stays outside the tray grab zone.
+        XCTAssertFalse(tray.containsTrayHitPoint(CGPoint(x: firstPhoto.midX, y: firstPhoto.maxY + 2)))
+
+        let gapPoint = CGPoint(x: firstPhoto.midX, y: (firstPhoto.maxY + secondPhoto.minY) / 2)
+        XCTAssertTrue(tray.containsTrayHitPoint(gapPoint))
+        XCTAssertTrue(tray.containsTrayHitPoint(CGPoint(x: tray.rect.minX - 6, y: tray.rect.midY)))
+        XCTAssertFalse(tray.containsTrayHitPoint(CGPoint(x: tray.rect.minX - 60, y: tray.rect.midY)))
+    }
+
+    func testTrayHoverPausesAutoCloseAndLightsUpTray() throws {
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = true
+        settings.quickAccessAutoCloseInterval = 1
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.5)
+
+        let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
+        let dummyGrip = NSView()
+        let gripID = ObjectIdentifier(dummyGrip)
+        CaptureCardStack.shared.setGripHovered(true, source: gripID, on: card.targetScreen.displayID)
+        XCTAssertTrue(tray.isHovering)
+
+        settleRunLoop(for: 1.2)
+        XCTAssertTrue(card.isVisible, "Auto-close must wait while hovering the tray frame")
+
+        CaptureCardStack.shared.setGripHovered(false, source: gripID, on: card.targetScreen.displayID)
+        XCTAssertFalse(tray.isHovering)
+        settleRunLoop(for: 1.4)
+        XCTAssertFalse(coordinator.hasQuickAccess)
+    }
+
+    func testSingleClickOpensBorderlessCenteredPreviewAndDismissRestoresCard() throws {
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = true
+        settings.quickAccessAutoCloseInterval = 1
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(width: 800, height: 600),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 800, height: 600)
+        )
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.5)
+
+        let dragSource = try XCTUnwrap(dragSourceView(in: card))
+        let onClick = try XCTUnwrap(dragSource.onClick, "Single click should trigger preview")
+        onClick()
+        settleRunLoop(for: 0.4)
+
+        let preview = try XCTUnwrap(coordinator.activeQuickAccessPreviewWindowForTesting)
+        XCTAssertTrue(preview.isVisible)
+        XCTAssertTrue(preview.styleMask.contains(.borderless))
+        XCTAssertFalse(preview.styleMask.contains(.titled))
+
+        settleRunLoop(for: 1.2)
+        XCTAssertTrue(card.isVisible)
+        XCTAssertTrue(preview.isVisible)
+
+        preview.dismiss()
+        settleRunLoop(for: 0.4)
+        XCTAssertNil(coordinator.activeQuickAccessPreviewWindowForTesting)
+        XCTAssertTrue(card.isVisible)
+    }
+
+    func testCaptureHidesActiveQuickAccessPreviewImmediately() throws {
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(width: 640, height: 480),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.5)
+        card.onPreview?()
+        settleRunLoop(for: 0.4)
+        XCTAssertNotNil(coordinator.activeQuickAccessPreviewWindowForTesting)
+
+        let previewStillOpenDuringCapture = coordinator.withQuickAccessHidden {
+            coordinator.activeQuickAccessPreviewWindowForTesting != nil
+        }
+        XCTAssertFalse(previewStillOpenDuringCapture)
+    }
+
+    func testPreviewPreservesAspectRatioForPanoramicCapture() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let panoramic = try makeImage(width: 400, height: 40)
+        let preview = QuickAccessPreviewWindow(image: panoramic, anchorScreen: screen)
+        defer { preview.closeImmediately() }
+
+        let imageSize = preview.targetImageFrame.size
+        XCTAssertEqual(imageSize.width / imageSize.height, 10.0, accuracy: 0.2)
+    }
+
+    func testLockingCardPileActivatesWhiteLightningAndUnlockStopsIt() throws {
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            if CaptureCardStack.shared.isLocked {
+                CaptureCardStack.shared.toggleLock()
+            }
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.5)
+
+        let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
+        XCTAssertFalse(tray.isLocked)
+        XCTAssertFalse(tray.isLightningActiveForTesting)
+
+        CaptureCardStack.shared.toggleLock()
+        XCTAssertTrue(tray.isLocked)
+        XCTAssertTrue(tray.isLightningActiveForTesting)
+
+        CaptureCardStack.shared.toggleLock()
+        XCTAssertFalse(tray.isLocked)
+        XCTAssertFalse(tray.isLightningActiveForTesting)
+    }
+
     private func makeWindow(
         autoClose: Bool,
         interval: Int = 5,
