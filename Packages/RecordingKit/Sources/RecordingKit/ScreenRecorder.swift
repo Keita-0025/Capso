@@ -98,8 +98,7 @@ public final class ScreenRecorder {
         recordingConfig = config
 
         do {
-            let fileURL = Self.recordingDirectory
-                .appendingPathComponent("capso_recording_\(UUID().uuidString).mov")
+            let fileURL = RecordingTempFile.makeURL(in: Self.recordingDirectory)
             outputFileURL = fileURL
 
             // Set up SCStream first (creates the dispatch queue)

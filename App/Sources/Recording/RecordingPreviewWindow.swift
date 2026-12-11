@@ -6,6 +6,9 @@ import SharedKit
 final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     var onClose: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
+    /// Called once the card starts to go, whatever closed it: its close
+    /// button, auto-close, a drop, Delete, or newer cards pushing it out.
+    var onDismissed: (() -> Void)?
     var clipboardItem: CaptureCardClipboardItem?
     private let captureFileURLProvider: () -> URL?
     var captureFileURL: URL? { captureFileURLProvider() ?? (try? clipboardItem?.fileURL()) }
@@ -209,6 +212,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         guard !isClosing else { return }
         isClosing = true
         CaptureCardStack.shared.remove(self)
+        onDismissed?()
         autoDismissTimer?.invalidate()
         autoDismissTimer = nil
         NSAnimationContext.runAnimationGroup({ ctx in
