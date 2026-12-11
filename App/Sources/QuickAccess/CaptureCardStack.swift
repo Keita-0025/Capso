@@ -87,6 +87,8 @@ final class CaptureCardStack {
     private var pasteEventTapSource: CFRunLoopSource?
     private var isBatchRemoving = false
     private var pendingDeleteWorkItem: DispatchWorkItem?
+    private var pendingReceiptCardIDs: Set<ObjectIdentifier> = []
+    private var pendingReceiptFlushWorkItem: DispatchWorkItem?
     private var pileDrag: (displayID: CGDirectDisplayID, cards: [any StackedCaptureCard], trail: DragTrail, dropGuard: DropGuard?, image: PileDragImage)?
     private var pileReturning = false
     /// Active tray/border grip views currently hovered, keyed by display.
@@ -136,6 +138,9 @@ final class CaptureCardStack {
         pasteWatchTasks.removeValue(forKey: cardID)?.cancel()
         if cards.isEmpty {
             cancelPendingDelete()
+            pendingReceiptFlushWorkItem?.cancel()
+            pendingReceiptFlushWorkItem = nil
+            pendingReceiptCardIDs.removeAll()
             // A card may be replaced in the same turn. Reset only if the pile
             // is still empty after queued capture work has had a chance to run.
             DispatchQueue.main.async { [weak self] in
@@ -288,11 +293,33 @@ final class CaptureCardStack {
                 return item.shouldCloseAfterPaste() && self.cards.contains { $0 === card }
             }), !Task.isCancelled, let self, let card, !self.isLocked else { return }
             self.pasteWatchTasks.removeValue(forKey: cardID)
-            // Another attachment from the same paste may still be uploading.
-            self.dismissingConfirmedCards.insert(cardID)
-            defer { self.dismissingConfirmedCards.remove(cardID) }
-            item.onConfirmedPaste()
+            self.enqueueConfirmedReceiptDismissal(cardID: ObjectIdentifier(card))
         }
+    }
+
+    /// Coalesces paste receipts arriving within a brief burst (e.g. a multi-file
+    /// paste in T3 Code) so all confirmed cards glide out in one smooth cascade
+    /// instead of restacking down between individual receipts.
+    private func enqueueConfirmedReceiptDismissal(cardID: ObjectIdentifier) {
+        pendingReceiptCardIDs.insert(cardID)
+        guard pendingReceiptFlushWorkItem == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingReceiptFlushWorkItem = nil
+            let ids = self.pendingReceiptCardIDs
+            self.pendingReceiptCardIDs.removeAll()
+            guard !self.isLocked, self.pileDrag == nil else { return }
+            let targets = self.cards.filter {
+                ids.contains(ObjectIdentifier($0)) && $0.clipboardItem?.shouldCloseAfterPaste() == true
+            }
+            guard !targets.isEmpty else { return }
+            self.dismissCards(targets, clearActiveClipboard: false) { card, delay in
+                card.setNextCloseDelay(delay)
+                card.clipboardItem?.onConfirmedPaste()
+            }
+        }
+        pendingReceiptFlushWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: work)
     }
 
     /// True for a user-initiated plain ⌘V key-down event (ignoring ⇧⌘V clipboard
@@ -364,17 +391,21 @@ final class CaptureCardStack {
 
     private func dismissCards(
         _ targets: [any StackedCaptureCard],
+        clearActiveClipboard: Bool = true,
         close: (any StackedCaptureCard, TimeInterval) -> Void
     ) {
-        // Clear activeClipboard before closing cards so remove(_:) never
-        // overwrites the clipboard while a receiving app reads a paste.
-        activeClipboard = nil
-        updatePasteKeyMonitor()
+        if clearActiveClipboard {
+            // Clear activeClipboard before closing cards so remove(_:) never
+            // overwrites the clipboard while a receiving app reads a paste.
+            activeClipboard = nil
+            updatePasteKeyMonitor()
+        }
+        let targetIDs = Set(targets.map(ObjectIdentifier.init))
+        pendingReceiptCardIDs.subtract(targetIDs)
         for card in targets {
             pasteWatchTasks.removeValue(forKey: ObjectIdentifier(card))?.cancel()
         }
 
-        let targetIDs = Set(targets.map(ObjectIdentifier.init))
         let affectedScreens = Array(Dictionary(
             targets.map { ($0.stackScreen.displayID, $0.stackScreen) },
             uniquingKeysWith: { first, _ in first }
