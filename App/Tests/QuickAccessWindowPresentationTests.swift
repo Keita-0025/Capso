@@ -654,6 +654,45 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertFalse(tray.isSmokeActiveForTesting)
     }
 
+    func testTraySmokeRespectsSettingAndUpdatesLiveOnToggle() throws {
+        guard MTLCreateSystemDefaultDevice() != nil else {
+            throw XCTSkip("Metal device unavailable in this environment")
+        }
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = false
+        settings.quickAccessTraySmokeEnabled = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        settleRunLoop(for: 0.5)
+
+        let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
+        XCTAssertFalse(tray.isSmokeActiveForTesting)
+
+        tray.hide()
+        tray.unhide()
+        XCTAssertFalse(tray.isSmokeActiveForTesting)
+
+        settings.quickAccessTraySmokeEnabled = true
+        settleRunLoop(for: 0.05)
+        XCTAssertTrue(tray.isSmokeActiveForTesting)
+
+        settings.quickAccessTraySmokeEnabled = false
+        settleRunLoop(for: 0.05)
+        XCTAssertFalse(tray.isSmokeActiveForTesting)
+    }
     func testLockedPileClosesDroppedCardsOneByOneWhilePausingAutoCloseForRemainingCards() async throws {
         CaptureCardStack.shared.dismissAll()
         let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"

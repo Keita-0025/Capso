@@ -9,6 +9,7 @@ import ShareKit
 final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     private static let cornerRadius: CGFloat = 14
     private static let dismissalEdgeInset: CGFloat = 8
+    private static let cardSize = CGSize(width: 288, height: 166)
 
     override var canBecomeKey: Bool { true }
 
@@ -28,10 +29,16 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     /// automatically copied to the clipboard.
     var captureFileURLProvider: (() -> URL?)?
     var captureFileURL: URL? { captureFileURLProvider?() ?? (try? clipboardItem?.fileURL()) }
+    var quickAccessSettings: AppSettings { settings }
     var onEvicted: (() -> Void)?
 
     func setNextCloseDelay(_ delay: TimeInterval) {
         nextCloseDelay = max(0, delay)
+    }
+
+    func setNextDismissalBatch(count: Int, emitOwnSmoke: Bool) {
+        nextDismissalBatchCount = max(1, count)
+        nextDismissalEmitsOwnSmoke = emitOwnSmoke
     }
 
     func dismissFromStack(after delay: TimeInterval) {
@@ -65,6 +72,8 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     private(set) var stackFrame: CGRect = .zero
     private var closeAnimationID = UUID()
     private var nextCloseDelay: TimeInterval = 0
+    private var nextDismissalBatchCount = 1
+    private var nextDismissalEmitsOwnSmoke = true
     private var isClosing = false
     private var anchoredPosition: QuickAccessPosition
     private let settings: AppSettings
@@ -107,14 +116,11 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
             height: thumbnail.height
         ))
 
-        let windowWidth: CGFloat = 288
-        let windowHeight: CGFloat = 166
-
         let contentRect = QuickAccessStackGeometry.frame(
             position: settings.quickAccessPosition,
             screenFrame: targetScreen.frame,
             visibleFrame: targetScreen.visibleFrame,
-            windowSize: CGSize(width: windowWidth, height: windowHeight),
+            windowSize: Self.cardSize,
             stackIndex: 0,
             stackCount: 1
         )
@@ -406,6 +412,10 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     override func close() {
         let delay = nextCloseDelay
         nextCloseDelay = 0
+        let batchCount = nextDismissalBatchCount
+        nextDismissalBatchCount = 1
+        let emitOwnSmoke = nextDismissalEmitsOwnSmoke
+        nextDismissalEmitsOwnSmoke = true
         guard !isClosing else { return }
         isClosing = true
         isTrayHovered = false
@@ -446,8 +456,28 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         let runCloseAnimation: @MainActor () -> Void = { [weak self] in
             guard let self, self.closeAnimationID == animationID else { return }
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            let duration: TimeInterval = reduceMotion ? 0.18 : 0.26
-            let timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            let dismissEffectEnabled = self.settings.quickAccessDismissEffectEnabled
+            let profile = QuickAccessLightSmoke.Profile.forDismissedCount(batchCount)
+            let duration: TimeInterval
+            let timing: CAMediaTimingFunction
+            if reduceMotion {
+                duration = 0.18
+                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            } else if dismissEffectEnabled {
+                duration = profile.cardDuration
+                timing = CAMediaTimingFunction(controlPoints: 0.28, 0, 0.2, 1)
+            } else {
+                duration = 0.26
+                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            }
+            if !reduceMotion && dismissEffectEnabled && emitOwnSmoke {
+                let smokeFrame = self.stackFrame.isEmpty ? currentFrame : self.stackFrame
+                QuickAccessLightSmoke.show(
+                    cards: [.init(rect: CaptureCardStack.photoRect(of: smokeFrame), delay: 0)],
+                    dismissedCount: batchCount,
+                    settings: self.settings
+                )
+            }
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = duration
                 ctx.timingFunction = timing
@@ -570,7 +600,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
             position: anchoredPosition,
             screenFrame: targetScreen.frame,
             visibleFrame: targetScreen.visibleFrame,
-            windowSize: frame.size,
+            windowSize: Self.cardSize,
             stackIndex: index,
             stackCount: count
         )

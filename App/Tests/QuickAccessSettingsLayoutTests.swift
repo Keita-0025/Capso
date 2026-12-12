@@ -32,6 +32,25 @@ final class QuickAccessSettingsLayoutTests: XCTestCase {
         )
     }
 
+    func testEffectSettingsDefaultEnabledAndPersistThroughViewModel() throws {
+        let suiteName = "QuickAccessSettingsLayoutTests.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suiteName)))
+        let viewModel = PreferencesViewModel(
+            settings: settings,
+            permissionManager: PermissionManager()
+        )
+
+        XCTAssertTrue(viewModel.quickAccessTraySmokeEnabled)
+        XCTAssertTrue(viewModel.quickAccessDismissEffectEnabled)
+
+        viewModel.quickAccessTraySmokeEnabled = false
+        viewModel.quickAccessDismissEffectEnabled = false
+
+        XCTAssertFalse(settings.quickAccessTraySmokeEnabled)
+        XCTAssertFalse(settings.quickAccessDismissEffectEnabled)
+    }
+
     private func firstSubview<T: NSView>(
         of type: T.Type,
         in root: NSView,

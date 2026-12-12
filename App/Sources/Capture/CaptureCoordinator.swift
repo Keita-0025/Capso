@@ -1999,9 +1999,33 @@ final class CaptureCoordinator {
         quickAccessPreviewWindow?.dismiss()
         let windows = quickAccessWindows
         quickAccessWindows = []
-        windows.forEach {
-            CaptureCardStack.shared.remove($0)
-            $0.close()
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let dismissEffectEnabled = settings.quickAccessDismissEffectEnabled
+        let step: TimeInterval = reduceMotion ? 0 : CaptureCardStack.cascadeDismissStep
+        let ordered = Array(windows.reversed().enumerated())
+        var smokeBurstsByScreen: [CGDirectDisplayID: [QuickAccessLightSmoke.CardBurst]] = [:]
+        if dismissEffectEnabled {
+            for (offset, window) in ordered where window.isVisible && window.alphaValue > 0 {
+                let frame = window.stackFrame.isEmpty ? window.frame : window.stackFrame
+                smokeBurstsByScreen[window.stackScreen.displayID, default: []].append(
+                    QuickAccessLightSmoke.CardBurst(
+                        rect: CaptureCardStack.photoRect(of: frame),
+                        delay: TimeInterval(offset) * step
+                    )
+                )
+            }
+            if !reduceMotion {
+                for bursts in smokeBurstsByScreen.values where !bursts.isEmpty {
+                    QuickAccessLightSmoke.show(cards: bursts, dismissedCount: bursts.count, settings: settings)
+                }
+            }
+        }
+        for (offset, window) in ordered {
+            let screenCount = max(1, smokeBurstsByScreen[window.stackScreen.displayID]?.count ?? 1)
+            window.setNextDismissalBatch(count: screenCount, emitOwnSmoke: false)
+            window.setNextCloseDelay(TimeInterval(offset) * step)
+            CaptureCardStack.shared.remove(window)
+            window.close()
         }
     }
 

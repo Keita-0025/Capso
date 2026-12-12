@@ -60,6 +60,28 @@ struct QuickAccessSettingsView: View {
                     }
                 }
             }
+
+            SettingGroup(title: "Effects") {
+                SettingCard {
+                    SettingRow(
+                        label: "Rising Smoke Effect",
+                        sublabel: "Show drifting smoke around the floating preview frame"
+                    ) {
+                        Toggle("", isOn: $viewModel.quickAccessTraySmokeEnabled)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+                    SettingRow(
+                        label: "Dismissal Effect",
+                        sublabel: "Show light smoke when previews disappear",
+                        showDivider: true
+                    ) {
+                        Toggle("", isOn: $viewModel.quickAccessDismissEffectEnabled)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+                }
+            }
         }
     }
 
