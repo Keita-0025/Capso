@@ -52,7 +52,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
                 let id = history.saveCapture(result: result)
                 XCTAssertTrue(capture.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
                 capture.showQuickAccess(
-                    for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+                    for: result, entryID: id, pasteboard: pasteboard, includeInClipboard: true
                 )
             }
         }
@@ -91,7 +91,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
             let id = UUID()
             XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
             coordinator.showQuickAccess(
-                for: result, entryID: id, autoUpload: false,
+                for: result, entryID: id,
                 pasteboard: pasteboard, includeInClipboard: true
             )
         }
@@ -144,7 +144,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
             let id = UUID()
             XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
             coordinator.showQuickAccess(
-                for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+                for: result, entryID: id, pasteboard: pasteboard, includeInClipboard: true
             )
             if !recordingFirst { copyRecording() }
 
@@ -155,37 +155,6 @@ final class ScreenshotClipboardContentTests: XCTestCase {
                 try? FileManager.default.removeItem(at: file)
             }
         }
-    }
-
-    func testQuickAccessSaveFailureKeepsPreviewAvailableForRetry() throws {
-        let settings = makeSettings()
-        settings.quickAccessAutoClose = false
-        let exportRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("capso-save-retry-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: exportRoot, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: exportRoot) }
-        let blockedDirectory = exportRoot.appendingPathComponent("blocked")
-        try Data([1]).write(to: blockedDirectory)
-        settings.setExportLocation(blockedDirectory)
-        let coordinator = CaptureCoordinator(settings: settings)
-        let window = coordinator.showQuickAccess(
-            for: try makeCaptureResult(), entryID: UUID(), autoUpload: false,
-            pasteboard: makePasteboard()
-        )
-        defer { window.orderOut(nil) }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-
-        window.onSave?()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        XCTAssertTrue(window.isVisible)
-        XCTAssertFalse(window.ignoresMouseEvents)
-
-        settings.setExportLocation(exportRoot)
-        window.onSave?()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        XCTAssertFalse(window.isVisible)
-        let files = try FileManager.default.contentsOfDirectory(at: exportRoot, includingPropertiesForKeys: nil)
-        XCTAssertTrue(files.contains { $0.pathExtension == "png" })
     }
 
     func testFilePathContentCopiesReadableManagedFileWithoutPreview() throws {
@@ -288,92 +257,6 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         XCTAssertTrue(FileManager.default.isReadableFile(atPath: copiedPath))
     }
 
-    func testQuickAccessCopyReusesAutoSaveOutputPath() throws {
-        let settings = makeSettings()
-        let exportDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScreenshotClipboardQuickAccessTests", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: exportDirectory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: exportDirectory) }
-        settings.setExportLocation(exportDirectory)
-        settings.screenshotAutoCopy = false
-        settings.screenshotAutoSave = true
-        settings.screenshotClipboardContent = .filePath
-        let coordinator = CaptureCoordinator(settings: settings)
-        let pasteboard = makePasteboard()
-        let result = try makeCaptureResult()
-        let entryID = UUID()
-
-        let savedFileURL = try XCTUnwrap(coordinator.applyDefaultPostCaptureActions(
-            result,
-            entryID: entryID,
-            pasteboard: pasteboard
-        ))
-        let window = coordinator.showQuickAccess(
-            for: result,
-            entryID: entryID,
-            autoUpload: false,
-            preferredFileURL: savedFileURL,
-            pasteboard: pasteboard
-        )
-        window.onCopy?()
-
-        XCTAssertEqual(
-            URL(fileURLWithPath: try XCTUnwrap(pasteboard.string(forType: .string)))
-                .resolvingSymlinksInPath(),
-            savedFileURL.resolvingSymlinksInPath()
-        )
-    }
-
-    func testQuickAccessSaveReplacesManagedTemporaryPathWithSavedPath() throws {
-        let settings = makeSettings()
-        let exportDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScreenshotClipboardQuickAccessSaveTests", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: exportDirectory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: exportDirectory) }
-        settings.setExportLocation(exportDirectory)
-        settings.screenshotAutoCopy = true
-        settings.screenshotAutoSave = false
-        settings.screenshotClipboardContent = .filePath
-        let coordinator = CaptureCoordinator(settings: settings)
-        let pasteboard = makePasteboard()
-        let result = try makeCaptureResult()
-        let entryID = UUID()
-
-        coordinator.applyDefaultPostCaptureActions(
-            result,
-            entryID: entryID,
-            pasteboard: pasteboard
-        )
-        let temporaryPath = try XCTUnwrap(pasteboard.string(forType: .string))
-        defer { try? FileManager.default.removeItem(atPath: temporaryPath) }
-
-        let window = coordinator.showQuickAccess(
-            for: result,
-            entryID: entryID,
-            autoUpload: false,
-            pasteboard: pasteboard
-        )
-        window.onSave?()
-
-        let savedPath = try XCTUnwrap(pasteboard.string(forType: .string))
-        let savedFiles = try FileManager.default.contentsOfDirectory(
-            at: exportDirectory,
-            includingPropertiesForKeys: nil
-        )
-        XCTAssertNotEqual(
-            URL(fileURLWithPath: savedPath).resolvingSymlinksInPath(),
-            URL(fileURLWithPath: temporaryPath).resolvingSymlinksInPath()
-        )
-        XCTAssertEqual(savedFiles.count, 1)
-        XCTAssertEqual(
-            URL(fileURLWithPath: savedPath).resolvingSymlinksInPath(),
-            savedFiles[0].resolvingSymlinksInPath()
-        )
-        XCTAssertTrue(FileManager.default.isReadableFile(atPath: savedPath))
-    }
-
     func testHistoryScreenshotCopyUsesExistingReadableFilePath() throws {
         let settings = makeSettings()
         settings.screenshotClipboardContent = .filePath
@@ -426,7 +309,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         let shot1ID = history.saveCapture(result: shot1)
         XCTAssertTrue(coordinator.copyScreenshotToClipboard(shot1, entryID: shot1ID, pasteboard: pasteboard))
         let shot1Window = coordinator.showQuickAccess(
-            for: shot1, entryID: shot1ID, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+            for: shot1, entryID: shot1ID, pasteboard: pasteboard, includeInClipboard: true
         )
 
         // Capture 2: recording
@@ -448,7 +331,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         let shot2ID = history.saveCapture(result: shot2)
         XCTAssertTrue(coordinator.copyScreenshotToClipboard(shot2, entryID: shot2ID, pasteboard: pasteboard))
         let shot2Window = coordinator.showQuickAccess(
-            for: shot2, entryID: shot2ID, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+            for: shot2, entryID: shot2ID, pasteboard: pasteboard, includeInClipboard: true
         )
 
         let filesBeforePaste = try XCTUnwrap(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])
@@ -495,11 +378,11 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         let copiedID = UUID()
         XCTAssertTrue(coordinator.copyScreenshotToClipboard(copiedResult, entryID: copiedID, pasteboard: pasteboard))
         let copiedWindow = coordinator.showQuickAccess(
-            for: copiedResult, entryID: copiedID, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+            for: copiedResult, entryID: copiedID, pasteboard: pasteboard, includeInClipboard: true
         )
 
         let uncopiedWindow = coordinator.showQuickAccess(
-            for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard, includeInClipboard: false
+            for: try makeCaptureResult(), entryID: UUID(), pasteboard: pasteboard, includeInClipboard: false
         )
 
         let pasteEvent = try makeKeyEvent(characters: "v", keyCode: 9, modifiers: [.command])
@@ -522,7 +405,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         let id = UUID()
         XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
         let window = coordinator.showQuickAccess(
-            for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+            for: result, entryID: id, pasteboard: pasteboard, includeInClipboard: true
         )
 
         pasteboard.clearContents()
@@ -552,7 +435,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
             let id = UUID()
             XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
             windows.append(coordinator.showQuickAccess(
-                for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+                for: result, entryID: id, pasteboard: pasteboard, includeInClipboard: true
             ))
         }
         let filesBefore = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL]) ?? []
@@ -623,7 +506,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         let shot1 = try makeCaptureResult()
         let shot1ID = history.saveCapture(result: shot1)
         let shot1Window = coordinator.showQuickAccess(
-            for: shot1, entryID: shot1ID, autoUpload: false, pasteboard: pasteboard
+            for: shot1, entryID: shot1ID, pasteboard: pasteboard
         )
 
         CaptureCardStack.shared.add(recordingWindow)
@@ -631,7 +514,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         let shot2 = try makeCaptureResult()
         let shot2ID = history.saveCapture(result: shot2)
         let shot2Window = coordinator.showQuickAccess(
-            for: shot2, entryID: shot2ID, autoUpload: false, pasteboard: pasteboard
+            for: shot2, entryID: shot2ID, pasteboard: pasteboard
         )
 
         // Rapid double-press within the threshold dismisses all cards to History.
@@ -670,7 +553,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
         var windows: [QuickAccessWindow] = []
         for _ in 0..<3 {
             let window = coordinator.showQuickAccess(
-                for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard
+                for: try makeCaptureResult(), entryID: UUID(), pasteboard: pasteboard
             )
             windows.append(window)
         }
@@ -700,8 +583,8 @@ final class ScreenshotClipboardContentTests: XCTestCase {
             coordinator.closeAllQuickAccess()
         }
 
-        let w1 = coordinator.showQuickAccess(for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard)
-        let w2 = coordinator.showQuickAccess(for: try makeCaptureResult(), entryID: UUID(), autoUpload: false, pasteboard: pasteboard)
+        let w1 = coordinator.showQuickAccess(for: try makeCaptureResult(), entryID: UUID(), pasteboard: pasteboard)
+        let w2 = coordinator.showQuickAccess(for: try makeCaptureResult(), entryID: UUID(), pasteboard: pasteboard)
         CaptureCardStack.shared.toggleLock()
         XCTAssertTrue(CaptureCardStack.shared.isLocked)
 
@@ -728,7 +611,7 @@ final class ScreenshotClipboardContentTests: XCTestCase {
             let id = UUID()
             XCTAssertTrue(coordinator.copyScreenshotToClipboard(result, entryID: id, pasteboard: pasteboard))
             windows.append(coordinator.showQuickAccess(
-                for: result, entryID: id, autoUpload: false, pasteboard: pasteboard, includeInClipboard: true
+                for: result, entryID: id, pasteboard: pasteboard, includeInClipboard: true
             ))
         }
         let filesBefore = try XCTUnwrap(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])

@@ -1,5 +1,6 @@
 // App/Sources/Recording/RecordingCoordinator.swift
 import AppKit
+@preconcurrency import UserNotifications
 // AVFoundation's `AVAssetTrack` and related types aren't annotated as
 // `Sendable` in the SDK yet. Without @preconcurrency, Swift 6 strict-
 // concurrency builds (Xcode 17 CI) fail compiling `openEditor(…)` where
@@ -10,23 +11,11 @@ import AppKit
 import Observation
 import HistoryKit
 import RecordingKit
-import CameraKit
 import CaptureKit
 import SharedKit
 import ExportKit
 import EffectsKit
 import EditorKit
-import ShareKit
-
-enum KeyPressOverlayPermissionDecision: Equatable {
-    case showOverlay
-    case continueWithoutOverlay
-    case cancelRecording
-
-    static func forAlertResponse(_ response: NSApplication.ModalResponse) -> Self {
-        response == .alertFirstButtonReturn ? .cancelRecording : .continueWithoutOverlay
-    }
-}
 
 /// What a request to start recording does, given what is already under way.
 enum RecordingStartRequestOutcome: Equatable {
@@ -65,9 +54,7 @@ enum RecordingStartRequestOutcome: Equatable {
 final class RecordingCoordinator {
     private let settings: AppSettings
     let recorder = ScreenRecorder()
-    let cameraManager = CameraManager()
     var historyCoordinator: HistoryCoordinator?
-    var desktopIconsCover: DesktopIconsCover?
 
     private var overlayWindows: [CaptureOverlayWindow] = []
     private var selectionModeWindow: RecordingSelectionModeWindow?
@@ -77,20 +64,14 @@ final class RecordingCoordinator {
     private var controlsWindow: RecordingControlsWindow?
     private var audioWarningPanel: RecordingWarningPanel?
     private var borderWindow: RecordingBorderWindow?
-    private var cameraPiPWindow: CameraPiPWindow?
     private var editorWindow: RecordingEditorWindow?
     private var editorCoordinator: EditorCoordinator?
-    private var clickMonitor: ClickMonitor?
     private var cursorTelemetry: CursorTelemetry?
-    private var clickHighlightWindow: ClickHighlightWindow?
-    private var keyPressMonitor: KeyPressMonitor?
-    private var keyPressOverlayWindow: KeyPressOverlayWindow?
     private var countdownWindow: CountdownWindow?
     private var escGlobalMonitor: Any?
     private var escLocalMonitor: Any?
     private var escEventTap: CFMachPort?
     private var escEventTapRunLoopSource: CFRunLoopSource?
-    private var automaticUploadSourceTasks: [URL: Task<URL?, Never>] = [:]
     /// Auto-save exports keyed by temp capture URL (see `recordingAutoSave`).
     private var automaticSaveTasks: [URL: Task<URL?, Never>] = [:]
     private struct AutomaticClipboardCopyResult {
@@ -111,19 +92,13 @@ final class RecordingCoordinator {
     /// start, so a quick second press can't begin a duplicate recording.
     private var isStartingImmediately = false
 
-    // Current recording inputs (used by restart)
+    // Current recording inputs
     private var currentRecordingFormat: RecordingFormatChoice?
-    private var currentCameraEnabled = false
     private var currentMicEnabled = false
     private var currentSystemAudioEnabled = false
-    @ObservationIgnored private var cameraDeviceRefreshTask: Task<Void, Never>?
 
     init(settings: AppSettings) {
         self.settings = settings
-        let cameraManager = self.cameraManager
-        cameraDeviceRefreshTask = Task.detached(priority: .utility) {
-            await cameraManager.refreshDevices()
-        }
         recorder.onStreamInterrupted = { [weak self] error in
             self?.handleRecordingInterrupted(error: error)
         }
@@ -142,9 +117,6 @@ final class RecordingCoordinator {
         if handleStartRequestWhileBusy() { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
-            if self.showRememberedRecordingArea() {
-                return
-            }
             if self.settings.recordingSelectsWindow {
                 self.requestWindowSelectionOverlay()
             } else {
@@ -270,9 +242,7 @@ final class RecordingCoordinator {
             let overlay = CaptureOverlayWindow(
                 screen: screen,
                 settings: settings,
-                handlesGlobalKeyEvents: overlayWindows.isEmpty,
-                presetsDisabled: true,
-                allowsMultiWindowSelection: false
+                handlesGlobalKeyEvents: overlayWindows.isEmpty
             )
             overlay.onAreaSelected = { [weak self] rect, screen in
                 self?.dismissOverlay()
@@ -297,44 +267,6 @@ final class RecordingCoordinator {
         showSelectionModeWindow(selectedMode: selectedMode)
     }
 
-    private func showRememberedRecordingArea() -> Bool {
-        guard settings.rememberLastRecordingArea else { return false }
-        return selectLastRecordingArea()
-    }
-
-    @discardableResult
-    private func selectLastRecordingArea() -> Bool {
-        guard let selection = settings.lastRecordingArea else { return false }
-
-        guard case let .area(x, y, width, height, screenID) = selection,
-              width > 5,
-              height > 5,
-              let screen = NSScreen.screens.first(where: { $0.displayID == screenID }) else {
-            return false
-        }
-
-        let screenBounds = CGRect(origin: .zero, size: screen.frame.size)
-        let rect = CaptureSelectionGeometry.move(
-            CGRect(x: x, y: y, width: width, height: height),
-            by: .zero,
-            in: screenBounds
-        )
-        dismissOverlay()
-        dismissToolbarUI()
-        handleAreaSelected(rect: rect, screen: screen)
-        return true
-    }
-
-    private var canUseLastRecordingArea: Bool {
-        guard let selection = settings.lastRecordingArea,
-              case let .area(_, _, width, height, screenID) = selection else {
-            return false
-        }
-        return width > 5
-            && height > 5
-            && NSScreen.screens.contains(where: { $0.displayID == screenID })
-    }
-
     private func handleRecordingModeRequest(_ mode: RecordingSelectionMode) {
         switch mode {
         case .area:
@@ -343,10 +275,6 @@ final class RecordingCoordinator {
             requestWindowSelectionOverlay()
         case .fullScreen:
             selectFullScreenForRecording()
-        case .lastArea:
-            if !selectLastRecordingArea() {
-                NSSound.beep()
-            }
         }
     }
 
@@ -361,7 +289,6 @@ final class RecordingCoordinator {
         handleAreaSelected(
             rect: CGRect(origin: .zero, size: screen.frame.size),
             screen: screen,
-            storesAsLastArea: false,
             skipToolbar: skipToolbar
         )
     }
@@ -374,7 +301,6 @@ final class RecordingCoordinator {
         let window = RecordingSelectionModeWindow(
             screen: screen,
             selectedMode: selectedMode,
-            canUseLastArea: canUseLastRecordingArea,
             onSelect: { [weak self] mode in
                 self?.handleRecordingModeRequest(mode)
             },
@@ -406,14 +332,10 @@ final class RecordingCoordinator {
     private func handleAreaSelected(
         rect: CGRect,
         screen: NSScreen,
-        storesAsLastArea: Bool = true,
         skipToolbar: Bool = false
     ) {
         selectedScreen = screen
         selectedDisplayID = screen.displayID
-        if storesAsLastArea {
-            settings.lastRecordingArea = .area(rect: rect, screenID: screen.displayID)
-        }
 
         // `rect` comes from the overlay view in view-local coordinates:
         // (0,0) at the screen's bottom-left, width/height = screen dimensions.
@@ -456,7 +378,6 @@ final class RecordingCoordinator {
         }
         startRecording(
             format: .video,
-            cameraEnabled: false,
             micEnabled: false,
             systemAudioEnabled: true
         )
@@ -528,49 +449,15 @@ final class RecordingCoordinator {
             selectionRect: globalSelectionRect,
             screen: screen,
             settings: settings,
-            onRecord: { [weak self] format, cameraEnabled, cameraDeviceID, micEnabled, systemAudioEnabled in
+            onRecord: { [weak self] format, micEnabled, systemAudioEnabled in
                 guard let self else { return }
                 let willShowCountdown = self.settings.showCountdown && self.selectedScreen != nil
-                self.dismissToolbarUI(keepCamera: cameraEnabled, removeEscapeMonitors: !willShowCountdown)
-                if let cameraDeviceID {
-                    self.cameraManager.selectedDeviceID = cameraDeviceID
-                }
+                self.dismissToolbarUI(removeEscapeMonitors: !willShowCountdown)
                 self.startRecording(
                     format: format,
-                    cameraEnabled: cameraEnabled,
                     micEnabled: micEnabled,
                     systemAudioEnabled: systemAudioEnabled
                 )
-            },
-            onCameraToggled: { [weak self] enabled, deviceID in
-                guard let self else { return false }
-                if enabled {
-                    if let cameraDeviceRefreshTask = self.cameraDeviceRefreshTask {
-                        await cameraDeviceRefreshTask.value
-                    }
-                    if let deviceID {
-                        self.cameraManager.selectedDeviceID = deviceID
-                    }
-                    self.cameraManager.stop()
-                    do {
-                        try await self.cameraManager.requestAccessAndStart()
-                        self.showCameraPiP()
-                        return true
-                    } catch {
-                        self.cameraPiPWindow?.close()
-                        self.cameraPiPWindow = nil
-                        self.cameraManager.stop()
-                        if error is CameraError {
-                            self.showCameraPermissionDeniedAlert()
-                        }
-                        return false
-                    }
-                } else {
-                    self.cameraPiPWindow?.close()
-                    self.cameraPiPWindow = nil
-                    self.cameraManager.stop()
-                    return true
-                }
             },
             onChangeArea: { [weak self] in
                 guard let self else { return }
@@ -579,9 +466,6 @@ final class RecordingCoordinator {
             },
             onCancel: { [weak self] in
                 self?.cancelPendingRecordingFlow()
-            },
-            onCameraSettingsChanged: { [weak self] in
-                self?.cameraPiPWindow?.applySettings()
             }
         )
         toolbarWindow?.show()
@@ -662,28 +546,18 @@ final class RecordingCoordinator {
 
     private func cancelPendingRecordingFlow() {
         guard recorder.state == .idle else { return }
-        if cameraPiPWindow?.presentationModeActive == true {
-            cameraPiPWindow?.exitPresentationMode()
-            return
-        }
 
         countdownWindow?.cancel()
         countdownWindow = nil
-        desktopIconsCover?.setHiddenForRecording(false)
         dismissToolbarUI()
         selectedTarget = nil
     }
 
-    private func dismissToolbarUI(keepCamera: Bool = false, removeEscapeMonitors shouldRemoveEscapeMonitors: Bool = true) {
+    private func dismissToolbarUI(removeEscapeMonitors shouldRemoveEscapeMonitors: Bool = true) {
         toolbarWindow?.close()
         toolbarWindow = nil
         selectionBorderWindow?.close()
         selectionBorderWindow = nil
-        if !keepCamera {
-            cameraPiPWindow?.close()
-            cameraPiPWindow = nil
-            cameraManager.stop()
-        }
         if shouldRemoveEscapeMonitors {
             removeEscapeMonitors()
         }
@@ -723,30 +597,16 @@ final class RecordingCoordinator {
 
     private func startRecording(
         format: RecordingFormatChoice,
-        cameraEnabled: Bool,
         micEnabled: Bool,
-        systemAudioEnabled: Bool,
-        restoredCameraPiPState: CameraPiPRestorationState? = nil
+        systemAudioEnabled: Bool
     ) {
-        // Resolve Input Monitoring before creating any recording UI. Opening
-        // System Settings cancels this attempt, as the alert instructs the user
-        // to grant access and start recording again.
         guard confirmStartDespiteLowDiskSpace() else {
             dismissToolbarUI()
             selectedTarget = nil
             return
         }
 
-        let keyPressOverlayDecision = prepareKeyPressOverlayPermission()
-        guard keyPressOverlayDecision != .cancelRecording else {
-            dismissToolbarUI()
-            selectedTarget = nil
-            return
-        }
-        let keyPressOverlayReady = keyPressOverlayDecision == .showOverlay
-
         currentRecordingFormat = format
-        currentCameraEnabled = cameraEnabled
         currentMicEnabled = micEnabled
         currentSystemAudioEnabled = systemAudioEnabled
 
@@ -766,26 +626,12 @@ final class RecordingCoordinator {
                 .flatMap { AVCaptureDevice(uniqueID: $0)?.uniqueID }
         }
 
-        // Start camera if not already running from toolbar preview.
-        // Permission was already requested in onCameraToggled, so this
-        // uses the sync `start()` — at this point we know it's granted.
-        if cameraEnabled && cameraPiPWindow == nil {
-            try? cameraManager.start()
-            showCameraPiP(restorationState: restoredCameraPiPState)
-        }
-
-        if settings.hideDesktopIconsWhileRecording {
-            desktopIconsCover?.setHiddenForRecording(true)
-        }
-
         let actuallyStart: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             Task { @MainActor in
-                // Another start took the recorder while this one waited for
-                // its turn: its border, icons and camera are not ours to touch.
                 guard self.recorder.state == .idle else { return }
                 do {
-                    // Show the red border before starting the stream so its
+                    // Show the border before starting the stream so its
                     // window ID can be passed to SCContentFilter — otherwise
                     // it gets composited into the first captured frames.
                     self.showBorder()
@@ -797,22 +643,12 @@ final class RecordingCoordinator {
                         excludeIDs = []
                     }
                     try await self.recorder.startRecording(config: config, excludeWindowIDs: excludeIDs)
-                    self.startClickHighlight()
-                    if keyPressOverlayReady {
-                        self.startKeyPressOverlay()
-                    }
                     self.startCursorTelemetry()
                     self.showRecordingControls()
                 } catch {
                     print("Recording failed to start: \(error)")
-                    self.desktopIconsCover?.setHiddenForRecording(false)
                     self.borderWindow?.hide()
                     self.borderWindow = nil
-                    if cameraEnabled {
-                        self.cameraPiPWindow?.close()
-                        self.cameraPiPWindow = nil
-                        self.cameraManager.stop()
-                    }
                 }
             }
         }
@@ -856,7 +692,6 @@ final class RecordingCoordinator {
                         recordingAreaHeight: result.size.height
                     )
                 )
-                startAutomaticUploadIfNeeded(url: tempURL, format: format, entryID: entryID)
                 let autoSaveTask = startAutomaticSaveIfNeeded(url: tempURL, format: format)
 
                 if settings.openEditorAfterRecording {
@@ -1063,7 +898,7 @@ final class RecordingCoordinator {
             }
             guard let savedURL = await exportRecording(url, format: .video) else { return }
             saveRecordingToHistory(url: savedURL, format: .video, entryID: UUID())
-            CaptureCoordinator.postNotification(
+            Self.postNotification(
                 title: String(localized: "Recording recovered"),
                 body: String(localized: "Capso quit unexpectedly during a recording. What was captured has been saved to \(savedURL.deletingLastPathComponent().path).")
             )
@@ -1315,7 +1150,7 @@ final class RecordingCoordinator {
             guard let self else { return nil }
             let savedURL = await self.exportRecording(url, format: format, deleteSourceOnSuccess: false)
             if savedURL == nil {
-                CaptureCoordinator.postNotification(
+                Self.postNotification(
                     title: String(localized: "Couldn't save recording"),
                     body: String(localized: "Auto-save to \(self.settings.exportLocation.path) failed. Use Save in the preview or export it from History.")
                 )
@@ -1335,13 +1170,9 @@ final class RecordingCoordinator {
         try? FileManager.default.removeItem(at: tempURL)
     }
 
-    /// Wait for background work that still reads the temp capture (cloud
-    /// upload staging, auto-save export, clipboard export) before the file
-    /// is deleted.
+    /// Wait for background work that still reads the temp capture (auto-save
+    /// export, clipboard export) before the file is deleted.
     private func waitForSourceConsumers(_ tempURL: URL) async {
-        if let sourceTask = automaticUploadSourceTasks[tempURL] {
-            _ = await sourceTask.value
-        }
         if let saveTask = automaticSaveTasks[tempURL] {
             _ = await saveTask.value
         }
@@ -1372,81 +1203,8 @@ final class RecordingCoordinator {
         activeSelectionMode = nil
     }
 
-    private func startClickHighlight() {
-        guard settings.highlightClicks else { return }
-
-        let window = ClickHighlightWindow(displayID: selectedDisplayID)
-        window.showWindow()
-        clickHighlightWindow = window
-
-        let monitor = ClickMonitor()
-        monitor.onClick = { [weak self] point in
-            Task { @MainActor in
-                self?.clickHighlightWindow?.showClick(at: point)
-            }
-        }
-        monitor.start()
-        clickMonitor = monitor
-    }
-
-    private func stopClickHighlight() {
-        clickMonitor?.stop()
-        clickMonitor = nil
-        clickHighlightWindow?.hideWindow()
-        clickHighlightWindow?.close()
-        clickHighlightWindow = nil
-    }
-
-    /// Ensures Input Monitoring is available when the key HUD is enabled.
-    /// Must run **before** capture starts so permission UI is not recorded.
-    /// Returns whether this attempt should show the overlay, continue without
-    /// it, or stop so the user can grant access and start recording again.
-    private func prepareKeyPressOverlayPermission() -> KeyPressOverlayPermissionDecision {
-        guard settings.showKeyPressesWhileRecording else { return .continueWithoutOverlay }
-
-        // Window-target capture only includes the selected app window, so Capso's HUD
-        // cannot appear in the file. Skip until we support compositing (if ever).
-        if case .window = selectedTarget {
-            return .continueWithoutOverlay
-        }
-
-        let permissions = PermissionManager()
-        if permissions.requestInputMonitoringPermission() {
-            return .showOverlay
-        }
-
-        return showInputMonitoringNeededAlert(permissions: permissions)
-    }
-
-    private func startKeyPressOverlay() {
-        guard settings.showKeyPressesWhileRecording else { return }
-        if case .window = selectedTarget { return }
-        guard let recordingFrame = appKitRecordingFrame() else { return }
-
-        // Permission was preflighted before capture; never create the HUD without access.
-        let permissions = PermissionManager()
-        permissions.checkInputMonitoringPermission()
-        guard permissions.inputMonitoringGranted else { return }
-
-        stopKeyPressOverlay()
-
-        let window = KeyPressOverlayWindow(settings: settings, recordingFrame: recordingFrame)
-        window.show()
-        keyPressOverlayWindow = window
-
-        let monitor = KeyPressMonitor()
-        // Prefer detailed callback so command-ish keys (⌘/⌃) start a new bezel line (KeyCastr).
-        monitor.onKeyDisplayDetailed = { [weak self] label, isCommand in
-            Task { @MainActor in
-                self?.keyPressOverlayWindow?.appendChip(label, isCommand: isCommand)
-            }
-        }
-        monitor.start()
-        keyPressMonitor = monitor
-    }
-
     /// Recording selection as an AppKit global frame (bottom-left origin).
-    /// Shared by controls, border, PiP, and the key-press HUD.
+    /// Shared by controls and border.
     private func appKitRecordingFrame() -> CGRect? {
         guard let screen = selectedScreen else { return nil }
         let screenFrame = screen.frame
@@ -1457,31 +1215,6 @@ final class RecordingCoordinator {
             width: selectedRect.width,
             height: selectedRect.height
         )
-    }
-
-    private func stopKeyPressOverlay() {
-        keyPressMonitor?.stop()
-        keyPressMonitor = nil
-        keyPressOverlayWindow?.hideAndClose()
-        keyPressOverlayWindow = nil
-    }
-
-    private func showInputMonitoringNeededAlert(
-        permissions: PermissionManager
-    ) -> KeyPressOverlayPermissionDecision {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = String(localized: "Input Monitoring Needed")
-        alert.informativeText = String(localized: "To show key presses while recording, enable Capso in System Settings > Privacy & Security > Input Monitoring, then start recording again.")
-        alert.addButton(withTitle: String(localized: "Open Input Monitoring Settings"))
-        alert.addButton(withTitle: String(localized: "Continue Without Overlay"))
-        alert.window.level = .screenSaver + 2
-        let response = alert.runModal()
-        let decision = KeyPressOverlayPermissionDecision.forAlertResponse(response)
-        if decision == .cancelRecording {
-            permissions.openInputMonitoringSettings()
-        }
-        return decision
     }
 
     private func startCursorTelemetry() {
@@ -1559,60 +1292,14 @@ final class RecordingCoordinator {
         }
     }
 
-    private func showCameraPiP(restorationState: CameraPiPRestorationState? = nil) {
-        // Close existing PiP first to prevent duplicates
-        cameraPiPWindow?.orderOut(nil)
-        cameraPiPWindow?.close()
-        cameraPiPWindow = nil
-
-        cameraPiPWindow = CameraPiPWindow(
-            cameraManager: cameraManager,
-            settings: settings,
-            recordingFrame: appKitRecordingFrame(),
-            restorationState: restorationState
-        )
-        cameraPiPWindow?.show()
-    }
-
-    private func showCameraPermissionDeniedAlert() {
-        let shouldRestoreToolbar = toolbarWindow?.isVisible == true
-        toolbarWindow?.orderOut(nil)
-
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(localized: "Camera Access Needed")
-        alert.informativeText = String(localized: "Camera access is turned off. Enable Capso in System Settings > Privacy & Security > Camera, then try again.")
-        alert.addButton(withTitle: String(localized: "Open Camera Settings"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.window.level = .screenSaver + 2
-
-        let response = alert.runModal()
-        if shouldRestoreToolbar {
-            toolbarWindow?.show()
-        }
-        guard response == .alertFirstButtonReturn,
-              let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") else {
-            return
-        }
-        NSWorkspace.shared.open(url)
-    }
-
     private func hideRecordingUI() {
-        stopClickHighlight()
-        stopKeyPressOverlay()
         cursorTelemetry?.stop()
         cursorTelemetry = nil
         controlsWindow?.close()
         controlsWindow = nil
-        desktopIconsCover?.setHiddenForRecording(false)
         dismissAudioWarning()
         borderWindow?.hide()
         borderWindow = nil
-        // Force PiP window off screen before closing
-        cameraPiPWindow?.orderOut(nil)
-        cameraPiPWindow?.close()
-        cameraPiPWindow = nil
-        cameraManager.stop()
     }
 
     private func saveRecordingToHistory(
@@ -1646,74 +1333,19 @@ final class RecordingCoordinator {
         )
     }
 
-    private func startAutomaticUploadIfNeeded(
-        url: URL,
-        format: RecordingKit.RecordingFormat,
-        entryID: UUID
-    ) {
-        guard settings.cloudShareAutoUploadEnabled,
-              let historyCoordinator,
-              historyCoordinator.shareCoordinator != nil else {
-            return
-        }
-
-        let mode: HistoryCaptureMode = format == .gif ? .gif : .recording
-        let sourceTask = Task.detached(priority: .utility) { () -> URL? in
-            let stagedURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString)
-                .appendingPathExtension(url.pathExtension)
-            do {
-                try FileManager.default.linkItem(at: url, to: stagedURL)
-                return stagedURL
-            } catch {
-                do {
-                    try FileManager.default.copyItem(at: url, to: stagedURL)
-                    return stagedURL
-                } catch {
-                    return nil
-                }
-            }
-        }
-        automaticUploadSourceTasks[url] = sourceTask
-
-        Task { [weak self] in
-            defer { self?.automaticUploadSourceTasks[url] = nil }
-            guard let self else { return }
-            guard let stagedURL = await sourceTask.value else {
-                CaptureCoordinator.postNotification(
-                    title: String(localized: "Cloud share failed"),
-                    body: String(localized: "Couldn't prepare recording for upload.")
-                )
-                return
-            }
-            defer { try? FileManager.default.removeItem(at: stagedURL) }
-
-            do {
-                let cloudURL = try await historyCoordinator.uploadRecording(
-                    url: stagedURL,
-                    mode: mode,
-                    entryID: entryID
-                )
-                if let copyTask = automaticClipboardCopyTasks[url] {
-                    _ = await copyTask.value
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(cloudURL.absoluteString, forType: .string)
-                }
-                CaptureCoordinator.postNotification(
-                    title: String(localized: "Cloud share ready"),
-                    body: String(localized: "Link copied to clipboard.")
-                )
-            } catch let error as ShareError {
-                CaptureCoordinator.postNotification(
-                    title: String(localized: "Cloud share failed"),
-                    body: CaptureCoordinator.humanizeShareError(error)
-                )
-            } catch {
-                CaptureCoordinator.postNotification(
-                    title: String(localized: "Cloud share failed"),
-                    body: error.localizedDescription
-                )
-            }
+    private static func postNotification(title: String, body: String) {
+        let center = UNUserNotificationCenter.current()
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            center.add(request, withCompletionHandler: nil)
         }
     }
 }

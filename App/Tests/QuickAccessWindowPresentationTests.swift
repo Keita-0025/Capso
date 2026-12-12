@@ -173,7 +173,6 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             windows.append(coordinator.showQuickAccess(
                 for: result,
                 entryID: UUID(),
-                autoUpload: false,
                 animationSourceFrame: result.captureRect
             ))
         }
@@ -203,7 +202,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
         let window = coordinator.showQuickAccess(
-            for: result, entryID: UUID(), autoUpload: false,
+            for: result, entryID: UUID(),
             animationSourceFrame: result.captureRect
         )
 
@@ -211,35 +210,6 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         settleRunLoop(for: 0.8)
         XCTAssertFalse(window.isVisible)
         XCTAssertFalse(coordinator.hasQuickAccess)
-    }
-
-    func testReopenDuringCloseAnimationKeepsTheNewPreview() throws {
-        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let settings = AppSettings(defaults: defaults)
-        settings.quickAccessAutoClose = false
-        let coordinator = CaptureCoordinator(settings: settings)
-        defer {
-            coordinator.closeAllQuickAccess()
-            settleRunLoop(for: 0.4)
-            defaults.removePersistentDomain(forName: suiteName)
-        }
-        let result = CaptureResult(
-            image: try makeImage(), mode: .area,
-            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
-        )
-        let window = coordinator.showQuickAccess(
-            for: result, entryID: UUID(), autoUpload: false,
-            animationSourceFrame: result.captureRect
-        )
-
-        window.onClose?()
-        XCTAssertTrue(coordinator.canReopenQuickAccess)
-        coordinator.reopenQuickAccess()
-        settleRunLoop(for: 0.8)
-
-        XCTAssertTrue(coordinator.hasQuickAccess)
-        XCTAssertFalse(window.isVisible, "The cancelled entrance must not restore the old card")
     }
 
     func testDragEndingAfterCloseDoesNotRestorePanelOrRestartAutoDismiss() throws {
@@ -366,8 +336,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
                 mode: .area,
                 captureRect: CGRect(x: 0, y: 0, width: 8, height: 6)
             ),
-            entryID: UUID(),
-            autoUpload: false
+            entryID: UUID()
         )
         defer {
             coordinator.closeAllQuickAccess()
@@ -397,8 +366,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
                 mode: .area,
                 captureRect: CGRect(x: 0, y: 0, width: 8, height: 6)
             ),
-            entryID: UUID(),
-            autoUpload: false
+            entryID: UUID()
         )
         defer {
             coordinator.closeAllQuickAccess()
@@ -433,8 +401,8 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let first = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
-        let second = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let first = coordinator.showQuickAccess(for: result, entryID: UUID())
+        let second = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.6)
 
         let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: first.targetScreen))
@@ -470,7 +438,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
 
         let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
@@ -506,7 +474,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 800, height: 600)
         )
-        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
 
         let dragSource = try XCTUnwrap(dragSourceView(in: card))
@@ -546,7 +514,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
         card.onPreview?()
         settleRunLoop(for: 0.4)
@@ -588,7 +556,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
 
         let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
@@ -624,7 +592,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
 
         let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
@@ -662,7 +630,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let card = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let card = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
 
         let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: card.targetScreen))
@@ -703,8 +671,8 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let first = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
-        let second = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let first = coordinator.showQuickAccess(for: result, entryID: UUID())
+        let second = coordinator.showQuickAccess(for: result, entryID: UUID())
         settleRunLoop(for: 0.5)
 
         CaptureCardStack.shared.toggleLock()
@@ -768,7 +736,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             mode: .area,
             captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
         )
-        let screenshotCard = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+        let screenshotCard = coordinator.showQuickAccess(for: result, entryID: UUID())
         CaptureCardStack.shared.add(recordingWindow)
         recordingWindow.show()
         settleRunLoop(for: 0.5)
@@ -810,9 +778,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
                 captureRect: CGRect(x: 0, y: 0, width: 8, height: 6)
             ),
             settings: settings,
-            screen: try XCTUnwrap(NSScreen.main),
-            shareCoordinator: nil,
-            autoUpload: false
+            screen: try XCTUnwrap(NSScreen.main)
         ), suiteName)
     }
 
@@ -849,7 +815,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         weak var closedWindow: QuickAccessWindow?
 
         let fileURL = try autoreleasepool {
-            let window = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+            let window = coordinator.showQuickAccess(for: result, entryID: UUID())
             closedWindow = window
             settleRunLoop(for: 0.8)
             let dragSource = try XCTUnwrap(dragSourceView(in: window))

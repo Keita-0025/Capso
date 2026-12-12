@@ -7,9 +7,7 @@ import SharedKit
 
 struct GeneralSettingsView: View {
     @Bindable var viewModel: PreferencesViewModel
-    let updateManager: UpdateManager?
     @State private var showHideMenuBarConfirmation = false
-    @State private var showingAutomationURLs = false
 
     private var menuBarToggleBinding: Binding<Bool> {
         Binding(
@@ -44,29 +42,6 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            SettingGroup(title: "Automation") {
-                SettingCard {
-                    SettingRow(
-                        label: "Automation URLs",
-                        sublabel: "Allow Alfred, Raycast, Shortcuts, and other apps to trigger captures"
-                    ) {
-                        Toggle("", isOn: $viewModel.automationURLsEnabled)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                    }
-                    SettingRow(
-                        label: "Supported URLs",
-                        sublabel: "View all commands for Raycast, Alfred, and Shortcuts",
-                        showDivider: true
-                    ) {
-                        Button("View Commands…") {
-                            showingAutomationURLs = true
-                        }
-                        .controlSize(.small)
-                    }
-                }
-            }
-
             SettingGroup(title: "Sound") {
                 SettingCard {
                     SettingRow(label: "Shutter Sound", sublabel: "Play sound after capture") {
@@ -77,25 +52,12 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            if let updateManager {
-                UpdatesSettingsSection(updateManager: updateManager)
-            }
-
             SettingGroup(title: "History") {
                 SettingCard {
-                    SettingRow(label: "Save to History", sublabel: "Automatically save all captures") {
+                    SettingRow(label: "Save to History", sublabel: "Automatically save captures (cleared daily at 4:00 AM)") {
                         Toggle("", isOn: $viewModel.historyEnabled)
                             .toggleStyle(.switch)
                             .controlSize(.small)
-                    }
-                    SettingRow(label: "Keep History", sublabel: "Auto-delete older captures", showDivider: true) {
-                        Picker("", selection: $viewModel.historyRetention) {
-                            Text("1 Week").tag("oneWeek")
-                            Text("2 Weeks").tag("twoWeeks")
-                            Text("1 Month").tag("oneMonth")
-                            Text("Unlimited").tag("unlimited")
-                        }
-                        .frame(width: 130)
                     }
                 }
             }
@@ -128,31 +90,8 @@ struct GeneralSettingsView: View {
                             .foregroundStyle(.tertiary)
                             .fontDesign(.monospaced)
                     }
-                    SettingRow(label: "Report a Bug", sublabel: "Found something broken?", showDivider: true) {
-                        ExternalLinkButton(title: "Report", icon: "ladybug") {
-                            openURL("https://github.com/lzhgus/Capso/issues/new?template=bug_report.yml&labels=bug")
-                        }
-                    }
-                    SettingRow(label: "Request a Feature", sublabel: "Have an idea?", showDivider: true) {
-                        ExternalLinkButton(title: "Request", icon: "lightbulb") {
-                            openURL("https://github.com/lzhgus/Capso/issues/new?template=feature_request.yml&labels=enhancement")
-                        }
-                    }
-                    SettingRow(label: "Source Code", sublabel: "View on GitHub", showDivider: true) {
-                        ExternalLinkButton(title: "Open", icon: "chevron.left.forwardslash.chevron.right") {
-                            openURL("https://github.com/lzhgus/Capso")
-                        }
-                    }
-                    SettingRow(label: "Follow on X", sublabel: "Updates from @lzhgus", showDivider: true) {
-                        ExternalLinkButton(title: "Follow", icon: "at") {
-                            openURL("https://x.com/lzhgus")
-                        }
-                    }
                 }
             }
-        }
-        .sheet(isPresented: $showingAutomationURLs) {
-            AutomationURLsSheetView(isPresented: $showingAutomationURLs)
         }
         .alert("Hide menu bar icon?", isPresented: $showHideMenuBarConfirmation) {
             Button("Cancel", role: .cancel) {}
@@ -177,11 +116,6 @@ struct GeneralSettingsView: View {
     private func shortcutDescription(for name: KeyboardShortcuts.Name) -> String? {
         guard let shortcut = KeyboardShortcuts.getShortcut(for: name) else { return nil }
         return shortcut.description
-    }
-
-    private func openURL(_ string: String) {
-        guard let url = URL(string: string) else { return }
-        NSWorkspace.shared.open(url)
     }
 
     private func openDiagnosticLogs() {

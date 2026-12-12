@@ -9,9 +9,7 @@ enum PreferencesTab: String, CaseIterable, Sendable {
     case screenshots
     case recording
     case quickAccess
-    case cloudShare
     case export
-    case ocr
     case shortcuts
 
     var title: LocalizedStringKey {
@@ -21,9 +19,7 @@ enum PreferencesTab: String, CaseIterable, Sendable {
         case .screenshots: "Screenshots"
         case .recording: "Recording"
         case .quickAccess: "Quick Access"
-        case .cloudShare: "Cloud Share"
         case .export: "Export"
-        case .ocr: "Text & Translation"
         case .shortcuts: "Shortcuts"
         }
     }
@@ -35,9 +31,7 @@ enum PreferencesTab: String, CaseIterable, Sendable {
         case .screenshots: "camera"
         case .recording: "record.circle"
         case .quickAccess: "bolt"
-        case .cloudShare: "icloud"
         case .export: "folder"
-        case .ocr: "text.viewfinder"
         case .shortcuts: "keyboard"
         }
     }
@@ -47,11 +41,9 @@ struct PreferencesView: View {
     @State private var selectedTab: PreferencesTab
     @Namespace private var sidebarSelectionNamespace
     let viewModel: PreferencesViewModel
-    let updateManager: UpdateManager?
 
-    init(viewModel: PreferencesViewModel, updateManager: UpdateManager?, initialTab: PreferencesTab? = nil) {
+    init(viewModel: PreferencesViewModel, initialTab: PreferencesTab? = nil) {
         self.viewModel = viewModel
-        self.updateManager = updateManager
         self._selectedTab = State(initialValue: initialTab ?? .general)
     }
 
@@ -153,7 +145,7 @@ struct PreferencesView: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch selectedTab {
                 case .general:
-                    GeneralSettingsView(viewModel: viewModel, updateManager: updateManager)
+                    GeneralSettingsView(viewModel: viewModel)
                 case .permissions:
                     PermissionSettingsView(viewModel: viewModel)
                 case .screenshots:
@@ -162,12 +154,8 @@ struct PreferencesView: View {
                     RecordingSettingsView(viewModel: viewModel)
                 case .quickAccess:
                     QuickAccessSettingsView(viewModel: viewModel)
-                case .cloudShare:
-                    CloudShareSettingsView(viewModel: viewModel)
                 case .export:
                     ExportSettingsView(viewModel: viewModel)
-                case .ocr:
-                    TextAndTranslationSettingsView(viewModel: viewModel)
                 case .shortcuts:
                     ShortcutSettingsView(viewModel: viewModel)
                 }

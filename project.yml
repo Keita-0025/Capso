@@ -29,14 +29,10 @@ packages:
     path: Packages/CaptureKit
   RecordingKit:
     path: Packages/RecordingKit
-  CameraKit:
-    path: Packages/CameraKit
   AnnotationKit:
     path: Packages/AnnotationKit
   OCRKit:
     path: Packages/OCRKit
-  TranslationKit:
-    path: Packages/TranslationKit
   ExportKit:
     path: Packages/ExportKit
   EffectsKit:
@@ -45,8 +41,6 @@ packages:
     path: Packages/EditorKit
   HistoryKit:
     path: Packages/HistoryKit
-  ShareKit:
-    path: Packages/ShareKit
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     exactVersion: "3.1.0"
@@ -56,9 +50,6 @@ packages:
   LaunchAtLogin:
     url: https://github.com/sindresorhus/LaunchAtLogin-Modern
     exactVersion: "1.1.0"
-  Sparkle:
-    url: https://github.com/sparkle-project/Sparkle
-    exactVersion: "2.9.1"
 
 targets:
   Capso:
@@ -83,25 +74,19 @@ targets:
       - package: SharedKit
       - package: CaptureKit
       - package: RecordingKit
-      - package: CameraKit
       - package: AnnotationKit
       - package: OCRKit
-      - package: TranslationKit
       - package: ExportKit
       - package: EffectsKit
       - package: EditorKit
       - package: HistoryKit
-      - package: ShareKit
       - package: KeyboardShortcuts
       - package: Defaults
       - package: LaunchAtLogin
-      - package: Sparkle
     entitlements:
       path: App/Entitlements/Capso.entitlements
       properties:
-        com.apple.security.device.camera: true
         com.apple.security.device.audio-input: true
-        com.apple.security.network.client: true
 
   CapsoTests:
     type: bundle.unit-test

@@ -24,35 +24,14 @@ enum CardLockShortcutMigration {
 }
 
 extension KeyboardShortcuts.Name {
-    static let captureAllInOne = Self("captureAllInOne")
     static let captureArea = Self("captureArea", initial: .init(.one, modifiers: [.option, .shift]))
     static let captureFullscreen = Self("captureFullscreen", initial: .init(.two, modifiers: [.option, .shift]))
-    static let captureWindow = Self("captureWindow", initial: .init(.three, modifiers: [.option, .shift]))
-    static let captureText = Self("captureText", initial: .init(.four, modifiers: [.option, .shift]))
     /// Keep the existing storage key so current users retain their recording shortcut.
     static let recordScreen = Self("recordScreen", initial: .init(.five, modifiers: [.option, .shift]))
     /// Opt-in to avoid adding another default global shortcut.
     static let recordFullscreen = Self("recordFullscreen")
     static let captureScrolling = Self("captureScrolling", initial: .init(.six, modifiers: [.option, .shift]))
-    static let captureAreaToClipboard = Self("captureAreaToClipboard", initial: .init(.seven, modifiers: [.option, .shift]))
-    static let captureAreaAndShare = Self("captureAreaAndShare", initial: .init(.zero, modifiers: [.option, .shift]))
-    static let captureAreaAndAnnotate = Self("captureAreaAndAnnotate", initial: .init(.eight, modifiers: [.option, .shift]))
-    static let captureAreaAndPin = Self("captureAreaAndPin")
-    static let pinFromClipboard = Self("pinFromClipboard")
-    static let editClipboardImage = Self("editClipboardImage")
     static let screenshotHistory = Self("screenshotHistory", initial: .init(.nine, modifiers: [.option, .shift]))
-    static let captureAndTranslate = Self("captureAndTranslate", initial: .init(.t, modifiers: [.option, .shift]))
-    static let translateSelectedText = Self("translateSelectedText", initial: .init(.y, modifiers: [.option, .shift]))
-    static let translateTypedText = Self("translateTypedText")
-    /// No default binding — opt-in. Self-Timer is discoverable from the
-    /// menu bar; shipping a default risks colliding with whatever the user
-    /// has already bound in macOS or third-party apps.
-    static let selfTimerCapture = Self("selfTimerCapture")
-    /// Replays the last capture (area / window / fullscreen) without showing
-    /// the selection overlay. Unbound by default — user must assign a key.
-    static let captureLastArea = Self("captureLastArea")
-    /// Unbound by default.
-    static let togglePins = Self("togglePins")
     /// Throws away the newest capture card: its saved file goes to the
     /// Trash and its history entry is removed. Unbound by default.
     static let deleteLatestCapture = Self("deleteLatestCapture")
@@ -67,11 +46,9 @@ extension KeyboardShortcuts.Name {
     )
 
     static let allCapso: [Self] = [
-        .captureAllInOne, .captureArea, .captureFullscreen, .captureWindow, .captureText, .recordScreen,
-        .recordFullscreen, .captureScrolling, .captureAreaToClipboard, .captureAreaAndShare,
-        .captureAreaAndAnnotate, .captureAreaAndPin, .pinFromClipboard, .editClipboardImage, .screenshotHistory,
-        .captureAndTranslate, .translateSelectedText, .translateTypedText, .selfTimerCapture, .captureLastArea, .togglePins,
-        .deleteLatestCapture, .toggleCardLock,
+        .captureArea, .captureFullscreen, .captureScrolling,
+        .recordScreen, .recordFullscreen,
+        .screenshotHistory, .deleteLatestCapture, .toggleCardLock,
     ]
 }
 
@@ -81,23 +58,11 @@ struct ShortcutSettingsView: View {
         let id: String
         let scope: LocalizedStringKey
         let action: LocalizedStringKey
-        /// One or more keycaps to render for this action. `.copy` in
-        /// All-in-One lists all three bindings (⌘C, Return, ⌘⇧C) so users
-        /// discover Return and ⌘⇧C alongside ⌘C — see issue #237.
         let shortcuts: [String]
     }
 
     private let contextualShortcuts: [ContextualShortcut] = [
-        ContextualShortcut(id: "all-in-one-copy", scope: "All-in-One", action: "Copy selected area", shortcuts: ["⌘C", "⏎", "⌘⇧C"]),
-        ContextualShortcut(id: "all-in-one-save", scope: "All-in-One", action: "Save selected area", shortcuts: ["⌘S"]),
-        ContextualShortcut(id: "all-in-one-pin", scope: "All-in-One", action: "Pin selected area", shortcuts: ["⌘P"]),
-        ContextualShortcut(id: "all-in-one-cancel", scope: "All-in-One", action: "Cancel", shortcuts: ["Esc"]),
-        ContextualShortcut(id: "window-multi-select", scope: "Window Capture", action: "Select multiple windows", shortcuts: ["⇧ + click"]),
-        ContextualShortcut(id: "window-multi-confirm", scope: "Window Capture", action: "Capture selected windows", shortcuts: ["Release ⇧"]),
-        ContextualShortcut(id: "quick-access-copy", scope: "Quick Access", action: "Copy", shortcuts: ["⌘C"]),
-        ContextualShortcut(id: "quick-access-save", scope: "Quick Access", action: "Save", shortcuts: ["⌘S"]),
         ContextualShortcut(id: "quick-access-annotate", scope: "Quick Access", action: "Annotate", shortcuts: ["⌘E"]),
-        ContextualShortcut(id: "quick-access-pin", scope: "Quick Access", action: "Pin", shortcuts: ["⌘P"])
     ]
 
     var body: some View {
@@ -126,34 +91,9 @@ struct ShortcutSettingsView: View {
 
             SettingGroup(title: "Customizable Shortcuts") {
                 SettingCard {
-                    shortcutRow("All-in-One", name: .captureAllInOne)
-                    shortcutRow("Capture Area", name: .captureArea, showDivider: true)
+                    shortcutRow("Capture Area", name: .captureArea)
                     shortcutRow("Capture Fullscreen", name: .captureFullscreen, showDivider: true)
-                    shortcutRow("Capture Window", name: .captureWindow, showDivider: true)
-                    shortcutRow("Capture Text (OCR)", name: .captureText, showDivider: true)
                     shortcutRow("Scrolling Capture", name: .captureScrolling, showDivider: true)
-                    shortcutRow("Self-Timer", name: .selfTimerCapture, showDivider: true)
-                    shortcutRow("Capture Area to Clipboard", name: .captureAreaToClipboard, showDivider: true)
-                    shortcutRow("Capture and Share to Cloud", name: .captureAreaAndShare, showDivider: true)
-                    shortcutRow("Capture Area & Annotate", name: .captureAreaAndAnnotate, showDivider: true)
-                    shortcutRow("Capture Area & Pin", name: .captureAreaAndPin, showDivider: true)
-                    shortcutRow(
-                        "Pin from Clipboard",
-                        name: .pinFromClipboard,
-                        showDivider: true,
-                        help: "Float copied images, text, colors, or files above other windows"
-                    )
-                    shortcutRow(
-                        "Edit Clipboard Image",
-                        name: .editClipboardImage,
-                        showDivider: true,
-                        help: "Open the image currently copied to the clipboard in Annotate"
-                    )
-                    shortcutRow("Hide / Show All Pins", name: .togglePins, showDivider: true)
-                    shortcutRow("Capture & Translate", name: .captureAndTranslate, showDivider: true)
-                    shortcutRow("Translate Selected Text", name: .translateSelectedText, showDivider: true)
-                    shortcutRow("Translate Typed Text", name: .translateTypedText, showDivider: true)
-                    shortcutRow("Capture Previous Area", name: .captureLastArea, showDivider: true)
                     shortcutRow("Record Area", name: .recordScreen, showDivider: true)
                     shortcutRow("Record Full Screen", name: .recordFullscreen, showDivider: true)
                     shortcutRow("Screenshot History", name: .screenshotHistory, showDivider: true)
@@ -340,13 +280,13 @@ private struct ShortcutKeycap: View {
     }
 }
 
-/// Helps hand ⇧⌘3 / ⇧⌘4 / ⇧⌘5 over from the macOS screenshot tool to Capso.
+/// Helps hand ⇧⌘3 / ⇧⌘4 over from the macOS screenshot tool to Capso.
 private struct SystemScreenshotShortcutsCard: View {
     @State private var systemShortcutsOn = SystemScreenshotShortcuts.areEnabled
     @State private var capsoUsesAny = Self.capsoUsesAnySystemKey
 
     private static let assignments: [(KeyboardShortcuts.Name, KeyboardShortcuts.Key)] = [
-        (.captureFullscreen, .three), (.captureArea, .four), (.captureAllInOne, .five),
+        (.captureFullscreen, .three), (.captureArea, .four),
     ]
 
     /// Once any Capso action uses one of these keys, the user has set them up themselves.
@@ -363,7 +303,7 @@ private struct SystemScreenshotShortcutsCard: View {
                 banner(
                     icon: "exclamationmark.triangle",
                     tint: .orange,
-                    text: "macOS still uses ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots. To use them for Capso, turn off the shortcuts under Keyboard Shortcuts → Screenshots."
+                    text: "macOS still uses ⇧⌘3 and ⇧⌘4 for its own screenshots. To use them for Capso, turn off the shortcuts under Keyboard Shortcuts → Screenshots."
                 ) {
                     Button("Open Keyboard Settings") { NSWorkspace.shared.open(SystemScreenshotShortcuts.settingsURL) }
                 }
@@ -371,9 +311,9 @@ private struct SystemScreenshotShortcutsCard: View {
                 banner(
                     icon: "keyboard",
                     tint: .blue,
-                    text: "The macOS screenshot shortcuts are off. Capso can take them over: ⇧⌘3 Capture Fullscreen, ⇧⌘4 Capture Area, ⇧⌘5 All-in-One."
+                    text: "The macOS screenshot shortcuts are off. Capso can take them over: ⇧⌘3 Capture Fullscreen, ⇧⌘4 Capture Area."
                 ) {
-                    Button("Use ⇧⌘3 / ⇧⌘4 / ⇧⌘5") {
+                    Button("Use ⇧⌘3 / ⇧⌘4") {
                         for (name, key) in Self.assignments {
                             KeyboardShortcuts.setShortcut(.init(key, modifiers: [.command, .shift]), for: name)
                         }

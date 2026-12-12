@@ -16,48 +16,6 @@
     <string>APPL</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
-    <key>CFBundleURLTypes</key>
-    <array>
-        <dict>
-            <key>CFBundleURLName</key>
-            <string>Capso Automation</string>
-            <key>CFBundleURLSchemes</key>
-            <array>
-                <string>capso</string>
-            </array>
-        </dict>
-    </array>
-    <key>CFBundleDocumentTypes</key>
-    <array>
-        <dict>
-            <key>CFBundleTypeName</key>
-            <string>Image</string>
-            <key>CFBundleTypeRole</key>
-            <string>Editor</string>
-            <key>LSHandlerRank</key>
-            <string>Alternate</string>
-            <key>LSItemContentTypes</key>
-            <array>
-                <string>public.png</string>
-                <string>public.jpeg</string>
-                <string>public.heic</string>
-                <string>public.tiff</string>
-                <string>com.compuserve.gif</string>
-            </array>
-        </dict>
-        <dict>
-            <key>CFBundleTypeName</key>
-            <string>PDF Document</string>
-            <key>CFBundleTypeRole</key>
-            <string>Viewer</string>
-            <key>LSHandlerRank</key>
-            <string>Alternate</string>
-            <key>LSItemContentTypes</key>
-            <array>
-                <string>com.adobe.pdf</string>
-            </array>
-        </dict>
-    </array>
     <key>LSMinimumSystemVersion</key>
     <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
     <key>LSUIElement</key>
@@ -66,19 +24,9 @@
     <string>NSApplication</string>
     <key>NSScreenCaptureUsageDescription</key>
     <string>Capso needs screen recording permission to capture screenshots and record your screen.</string>
-    <key>NSCameraUsageDescription</key>
-    <string>Capso needs camera access to show your webcam during screen recordings.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Capso needs microphone access to record audio during screen recordings.</string>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
-    <key>SUFeedURL</key>
-    <string>https://lzhgus.github.io/Capso/appcast.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>c3xaKUJIOJ3qF9+51iLr1/CxskdbxDaHDjeU5Wqx9aE=</string>
-    <key>SUEnableAutomaticChecks</key>
-    <false/>
-    <key>SUScheduledCheckInterval</key>
-    <integer>86400</integer>
 </dict>
 </plist>

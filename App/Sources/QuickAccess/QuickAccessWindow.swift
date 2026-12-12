@@ -3,7 +3,6 @@ import AppKit
 import SwiftUI
 import CaptureKit
 import SharedKit
-import ShareKit
 
 @MainActor
 final class QuickAccessWindow: NSPanel, StackedCaptureCard {
@@ -13,16 +12,9 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
     override var canBecomeKey: Bool { true }
 
-    var onCopy: (() -> Void)?
-    var onSave: (() -> Void)?
-    var onSaveAs: (() -> Void)?
     var onAnnotate: (() -> Void)?
-    var onOCR: (() -> Void)?
-    var onTranslate: (() -> Void)?
-    var onPin: (() -> Void)?
     var onPreview: (() -> Void)?
     var onClose: (() -> Void)?
-    var onDismissedUnused: (() -> Void)?
     var onDeleteCapture: (() -> Void)?
     var clipboardItem: CaptureCardClipboardItem?
     /// Supplies a file for dragging this screenshot even when it was not
@@ -56,8 +48,6 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     }
     /// A screenshot is deleted at once.
     var isDeletingCapture: Bool { false }
-    /// Called with the public URL string when a cloud upload succeeds.
-    var onUploadSucceeded: ((String) -> Void)?
 
     private var autoDismissTimer: Timer?
     private var isHovering = false
@@ -85,9 +75,7 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
     init(
         result: CaptureResult,
         settings: AppSettings,
-        screen: NSScreen?,
-        shareCoordinator: ShareCoordinator?,
-        autoUpload: Bool
+        screen: NSScreen?
     ) {
         self.settings = settings
         self.anchoredPosition = settings.quickAccessPosition
@@ -145,29 +133,15 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
 
         let nsImage = transitionImage
 
-        let dimensions = "\(result.image.width)×\(result.image.height)"
-        let targetDisplay = Self.targetLanguageDisplay(settings: settings)
-
         let view = QuickAccessView(
             thumbnail: nsImage,
             captureImage: result.image,
-            dimensions: dimensions,
             capturedAt: result.timestamp,
             sourceAppName: result.appName,
             sourceWindowTitle: result.windowName,
             screenshotOutput: settings.screenshotOutputOptions,
             screenshotFilenameTemplate: settings.screenshotFilenameTemplate,
-            targetLanguageDisplay: targetDisplay,
-            shareCoordinator: shareCoordinator,
-            autoUpload: autoUpload,
-            onUploadSucceeded: { [weak self] url in self?.onUploadSucceeded?(url) },
-            onCopy:      { [weak self] in self?.onCopy?() },
-            onSave:      { [weak self] in self?.onSave?() },
-            onSaveAs:    { [weak self] in self?.onSaveAs?() },
             onAnnotate:  { [weak self] in self?.onAnnotate?() },
-            onOCR:       { [weak self] in self?.onOCR?() },
-            onTranslate: { [weak self] in self?.onTranslate?() },
-            onPin:       { [weak self] in self?.onPin?() },
             onPreview:   { [weak self] in self?.onPreview?() },
             onDragStarted: { [weak self] in self?.hideDuringExternalDrag() },
             onDragEnded:   { [weak self] dropped in self?.finishExternalDrag(dropped: dropped) },
@@ -196,11 +170,6 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
             pileGrip.autoresizingMask = [.width, .height]
             contentView.addSubview(pileGrip)
         }
-    }
-
-    private static func targetLanguageDisplay(settings: AppSettings) -> String? {
-        let target = settings.translationTargetLanguage
-        return Locale.current.localizedString(forIdentifier: target) ?? target
     }
 
     private func hideDuringExternalDrag() {

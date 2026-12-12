@@ -70,7 +70,6 @@ final class RecordingStartRequestTests: XCTestCase {
 
         let opened = visibleRecordingFlowWindows().filter { !windowsBefore.contains(ObjectIdentifier($0)) }
         XCTAssertTrue(opened.isEmpty, "Opened: \(opened.map { String(describing: type(of: $0)) })")
-        XCTAssertNil(settings.lastRecordingArea)
         XCTAssertEqual(coordinator.recorder.state, .preparing)
     }
 

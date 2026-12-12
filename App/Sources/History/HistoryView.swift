@@ -69,25 +69,14 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        Group {
-            if let activeCollection = coordinator.activeCollection {
-                HistoryCollectionDetailView(
-                    collection: activeCollection,
-                    coordinator: coordinator,
-                    onQuickLook: onQuickLook
-                )
-            } else {
-                mainBrowserView
+        mainBrowserView
+            .onAppear {
+                if coordinator.currentFilter == .collections {
+                    coordinator.setFilter(.all)
+                } else {
+                    coordinator.loadEntries()
+                }
             }
-        }
-        .onAppear {
-            // PDF collections are no longer shown in history.
-            if coordinator.currentFilter == .collections {
-                coordinator.setFilter(.all)
-            } else {
-                coordinator.loadEntries()
-            }
-        }
     }
 
     private var mainBrowserView: some View {
@@ -362,27 +351,16 @@ struct HistoryView: View {
         alert.informativeText = String(localized: "This will remove the capture from this Mac.")
         alert.addButton(withTitle: String(localized: "Delete"))
         alert.addButton(withTitle: String(localized: "Cancel"))
-        let cloudBox = entries.contains { $0.cloudURL != nil }
-            ? NSButton(checkboxWithTitle: String(localized: "Also delete from cloud"), target: nil, action: nil)
-            : nil
-        cloudBox?.state = .on
-        alert.accessoryView = cloudBox
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
-        let alsoDeleteCloud = cloudBox?.state == .on
         let ids = selectableEntries.map(\.id)
         let nextID = ids.firstIndex { selection.contains($0) }
             .flatMap { first in ids.dropFirst(first).first { !selection.contains($0) } }
         selection = nextID.map { [$0] } ?? []
         anchorID = nextID
         rangeBase = selection
-        Task {
-            for entry in entries {
-                if alsoDeleteCloud, entry.cloudURL != nil {
-                    await coordinator.deleteCloudCopy(for: entry)
-                }
-                coordinator.deleteEntry(entry)
-            }
+        for entry in entries {
+            coordinator.deleteEntry(entry)
         }
     }
 

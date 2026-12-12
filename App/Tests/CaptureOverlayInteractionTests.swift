@@ -5,46 +5,6 @@ import SharedKit
 
 @MainActor
 final class CaptureOverlayInteractionTests: XCTestCase {
-    func testEscapeEventClearsMultiSelectionWithoutCancellingOtherDisplayOverlay() throws {
-        let (settings, defaultsSuiteName) = makeSettings()
-        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-
-        let screen = try XCTUnwrap(NSScreen.main)
-        let firstWindow = CaptureOverlayWindow(
-            screen: screen,
-            settings: settings,
-            handlesGlobalKeyEvents: true
-        )
-        let secondWindow = CaptureOverlayWindow(
-            screen: screen,
-            settings: settings,
-            handlesGlobalKeyEvents: false
-        )
-        let firstView = try XCTUnwrap(firstWindow.contentView as? CaptureOverlayView)
-        let secondView = try XCTUnwrap(secondWindow.contentView as? CaptureOverlayView)
-
-        firstView.setMode(.windowSelection([]))
-        secondView.setMode(.windowSelection([]))
-        NotificationCenter.default.post(
-            name: .multiWindowSelectionChanged,
-            object: self,
-            userInfo: ["windowIDs": [NSNumber(value: CGWindowID(42))]]
-        )
-
-        var cancellationCount = 0
-        firstWindow.onCancelled = { cancellationCount += 1 }
-        secondWindow.onCancelled = { cancellationCount += 1 }
-
-        let firstEscape = try makeEscapeEvent(windowNumber: firstWindow.windowNumber)
-        XCTAssertNil(firstWindow.handleLocalKeyEvent(firstEscape))
-        XCTAssertTrue(secondWindow.handleLocalKeyEvent(firstEscape) === firstEscape)
-        XCTAssertEqual(cancellationCount, 0)
-
-        let secondEscape = try makeEscapeEvent(windowNumber: secondWindow.windowNumber)
-        XCTAssertNil(secondWindow.handleLocalKeyEvent(secondEscape))
-        XCTAssertEqual(cancellationCount, 1)
-    }
-
     func testInstalledKeyMonitorConsumesEscapeThatCancels() throws {
         let (settings, defaultsSuiteName) = makeSettings()
         defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
@@ -60,187 +20,13 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         let handler = window.makeLocalKeyMonitorHandler()
         let escape = try makeEscapeEvent(windowNumber: window.windowNumber)
 
-        // A non-nil result lets AppKit keep dispatching Escape after the
-        // overlay has closed, which plays the error sound (#356).
         XCTAssertNil(handler(escape))
         XCTAssertEqual(cancellationCount, 1)
 
-        // The rest of the press is swallowed; its keyUp ends that.
         let swallower = EscapeKeyPressSwallower.shared
         XCTAssertTrue(swallower.isSwallowing)
         XCTAssertNil(swallower.handle(try makeEscapeEvent(windowNumber: 0, type: .keyUp)))
         XCTAssertFalse(swallower.isSwallowing)
-    }
-
-    func testInstalledKeyMonitorConsumesEscapeThatClearsMultiSelection() throws {
-        let (settings, defaultsSuiteName) = makeSettings()
-        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-
-        let window = CaptureOverlayWindow(
-            screen: try XCTUnwrap(NSScreen.main),
-            settings: settings,
-            handlesGlobalKeyEvents: true
-        )
-        let view = try XCTUnwrap(window.contentView as? CaptureOverlayView)
-        view.setMode(.windowSelection([]))
-        NotificationCenter.default.post(
-            name: .multiWindowSelectionChanged,
-            object: self,
-            userInfo: ["windowIDs": [NSNumber(value: CGWindowID(42))]]
-        )
-        var cancellationCount = 0
-        window.onCancelled = { cancellationCount += 1 }
-
-        // Consumed, so the view does not see the same Escape again and cancel
-        // the whole capture right after clearing the selection.
-        XCTAssertNil(window.makeLocalKeyMonitorHandler()(
-            try makeEscapeEvent(windowNumber: window.windowNumber)
-        ))
-        XCTAssertEqual(cancellationCount, 0)
-        XCTAssertFalse(EscapeKeyPressSwallower.shared.isSwallowing)
-    }
-
-    func testGlobalEscapeUsesOneOwnerWhenNoOverlayIsKey() throws {
-        let (settings, defaultsSuiteName) = makeSettings()
-        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-
-        let screen = try XCTUnwrap(NSScreen.main)
-        let firstWindow = CaptureOverlayWindow(
-            screen: screen,
-            settings: settings,
-            handlesGlobalKeyEvents: true
-        )
-        let secondWindow = CaptureOverlayWindow(
-            screen: screen,
-            settings: settings,
-            handlesGlobalKeyEvents: false
-        )
-        let firstView = try XCTUnwrap(firstWindow.contentView as? CaptureOverlayView)
-        let secondView = try XCTUnwrap(secondWindow.contentView as? CaptureOverlayView)
-
-        firstView.setMode(.windowSelection([]))
-        secondView.setMode(.windowSelection([]))
-        NotificationCenter.default.post(
-            name: .multiWindowSelectionChanged,
-            object: self,
-            userInfo: ["windowIDs": [NSNumber(value: CGWindowID(42))]]
-        )
-
-        var cancellationCount = 0
-        firstWindow.onCancelled = { cancellationCount += 1 }
-        secondWindow.onCancelled = { cancellationCount += 1 }
-
-        XCTAssertFalse(firstWindow.isKeyWindow)
-        XCTAssertFalse(secondWindow.isKeyWindow)
-
-        let escape = try makeEscapeEvent(windowNumber: 0)
-        firstWindow.handleGlobalKeyEvent(escape)
-        secondWindow.handleGlobalKeyEvent(escape)
-        XCTAssertEqual(cancellationCount, 0)
-
-        firstWindow.handleGlobalKeyEvent(escape)
-        secondWindow.handleGlobalKeyEvent(escape)
-        XCTAssertEqual(cancellationCount, 1)
-    }
-
-    func testGlobalShiftReleaseConfirmsSelectionWhenNoOverlayIsKey() throws {
-        let (settings, defaultsSuiteName) = makeSettings()
-        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-
-        let screen = try XCTUnwrap(NSScreen.main)
-        let firstWindow = CaptureOverlayWindow(
-            screen: screen,
-            settings: settings,
-            handlesGlobalKeyEvents: true
-        )
-        let secondWindow = CaptureOverlayWindow(
-            screen: screen,
-            settings: settings,
-            handlesGlobalKeyEvents: false
-        )
-        let firstView = try XCTUnwrap(firstWindow.contentView as? CaptureOverlayView)
-        let secondView = try XCTUnwrap(secondWindow.contentView as? CaptureOverlayView)
-
-        firstView.setMode(.windowSelection([]))
-        secondView.setMode(.windowSelection([]))
-        NotificationCenter.default.post(
-            name: .multiWindowSelectionChanged,
-            object: self,
-            userInfo: [
-                "windowIDs": [
-                    NSNumber(value: CGWindowID(42)),
-                    NSNumber(value: CGWindowID(43))
-                ]
-            ]
-        )
-
-        var capturedSelections: [[CGWindowID]] = []
-        firstWindow.onWindowsSelected = { capturedSelections.append($0) }
-        secondWindow.onWindowsSelected = { capturedSelections.append($0) }
-
-        XCTAssertFalse(firstWindow.isKeyWindow)
-        XCTAssertFalse(secondWindow.isKeyWindow)
-
-        let commandChanged = try makeFlagsChangedEvent(modifierFlags: .command, keyCode: 55)
-        firstWindow.handleGlobalFlagsChanged(commandChanged)
-        secondWindow.handleGlobalFlagsChanged(commandChanged)
-        XCTAssertTrue(capturedSelections.isEmpty)
-
-        let shiftReleased = try makeFlagsChangedEvent(modifierFlags: [])
-        firstWindow.handleGlobalFlagsChanged(shiftReleased)
-        secondWindow.handleGlobalFlagsChanged(shiftReleased)
-
-        XCTAssertEqual(capturedSelections, [[42, 43]])
-    }
-
-    func testRecordingWindowSelectionTreatsShiftClickAsSingleSelection() throws {
-        let (settings, defaultsSuiteName) = makeSettings()
-        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-
-        let screen = try XCTUnwrap(NSScreen.main)
-        let hostWindow = NSWindow(
-            contentRect: screen.frame,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        let view = CaptureOverlayView(
-            frame: NSRect(origin: .zero, size: screen.frame.size),
-            settings: settings,
-            presetsDisabled: true,
-            allowsMultiWindowSelection: false
-        )
-        hostWindow.contentView = view
-        view.setMode(.windowSelection([]))
-
-        var selectedWindowID: CGWindowID?
-        view.onWindowSelected = { selectedWindowID = $0 }
-        view.handleWindowClick(42, modifierFlags: .shift)
-
-        XCTAssertEqual(selectedWindowID, 42)
-        XCTAssertFalse(view.handleEscapeKey(), "Shift-click must not leave recording in multi-select state")
-    }
-
-    func testSingleShiftSelectionUsesSingleWindowCallback() throws {
-        let (settings, defaultsSuiteName) = makeSettings()
-        defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-
-        let view = CaptureOverlayView(
-            frame: NSRect(origin: .zero, size: NSSize(width: 100, height: 100)),
-            settings: settings
-        )
-        view.setMode(.windowSelection([]))
-
-        var selectedWindowID: CGWindowID?
-        var selectedWindowIDs: [CGWindowID]?
-        view.onWindowSelected = { selectedWindowID = $0 }
-        view.onWindowsSelected = { selectedWindowIDs = $0 }
-
-        view.handleWindowClick(42, modifierFlags: .shift)
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: []))
-
-        XCTAssertEqual(selectedWindowID, 42)
-        XCTAssertNil(selectedWindowIDs)
     }
 
     // MARK: - Shift square lock
@@ -253,8 +39,6 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 180, y: 140)))
         view.flagsChanged(with: try makeFlagsChangedEvent(modifierFlags: .shift))
 
-        // Nothing has moved yet, so the square lock must resolve to an empty
-        // selection at the press point — not jump toward the screen origin.
         XCTAssertEqual(view.selectionRect, CGRect(x: 180, y: 140, width: 0, height: 0))
     }
 
@@ -306,10 +90,9 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         XCTAssertNil(completedRect)
     }
 
-    func testRightClickInAreaModeCancelsOverlayEvenWhenPresetsAreEnabled() throws {
+    func testRightClickInAreaModeCancelsOverlay() throws {
         let (settings, defaultsSuiteName) = makeSettings()
         defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-        settings.capturePresetsEnabled = true
 
         let view = makeAreaOverlayView(settings: settings)
         var cancellationCount = 0
@@ -323,7 +106,6 @@ final class CaptureOverlayInteractionTests: XCTestCase {
     func testRightClickDuringDragCancelsCurrentSelectionWithoutClosingOverlay() throws {
         let (settings, defaultsSuiteName) = makeSettings()
         defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
-        settings.capturePresetsEnabled = true
 
         let view = makeAreaOverlayView(settings: settings)
         var cancellationCount = 0
@@ -361,12 +143,10 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         let (settings, defaultsSuiteName) = makeSettings()
         defer { UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName) }
 
-        let view = makeAreaOverlayView(settings: settings, allowsMultiWindowSelection: false)
+        let view = makeAreaOverlayView(settings: settings)
         view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 180, y: 140)))
         view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 300, y: 200)))
 
-        // The window's local flags monitor calls handleFlagsChanged directly,
-        // bypassing the view's flagsChanged responder path.
         view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
 
         XCTAssertEqual(view.selectionRect, CGRect(x: 180, y: 140, width: 120, height: 120))
@@ -478,152 +258,9 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         XCTAssertEqual(view.selectionRect, .zero)
     }
 
-    func testAllInOneShiftPlusCCreateCentersOnClick() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 50, y: 50)))
-        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 90, y: 70)))
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
-        XCTAssertEqual(try XCTUnwrap(previews.last), CGRect(x: 50, y: 50, width: 40, height: 40))
-
-        view.handleCenterLockKeyEvent(try makeKeyEvent(keyCode: 8, characters: "c", modifierFlags: .shift))
-        XCTAssertEqual(try XCTUnwrap(previews.last), CGRect(x: 10, y: 10, width: 80, height: 80))
-    }
-
-    func testAllInOneResizeIgnoresCenterLockKey() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 500, y: 360)))
-        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 560, y: 420), modifierFlags: .shift))
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
-        let squared = try XCTUnwrap(previews.last)
-
-        view.handleCenterLockKeyEvent(try makeKeyEvent(keyCode: 8, characters: "c", modifierFlags: .shift))
-        XCTAssertEqual(previews.last, squared)
-    }
-
-    func testAllInOneMoveIgnoresCenterLockKey() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 350, y: 260)))
-        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 370, y: 280)))
-        let moved = try XCTUnwrap(previews.last)
-        XCTAssertEqual(moved.size, CGSize(width: 300, height: 200))
-
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
-        view.handleCenterLockKeyEvent(try makeKeyEvent(keyCode: 8, characters: "c", modifierFlags: .shift))
-        XCTAssertEqual(previews.last, moved)
-    }
-
-    func testAllInOneShiftBeforeFirstDragCreatesSquareAtPressPoint() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 120, y: 100)))
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
-
-        // No movement yet, so the square collapses to the minimum size anchored
-        // at the press point instead of being derived from `.zero`.
-        XCTAssertEqual(try XCTUnwrap(previews.last), CGRect(x: 120, y: 100, width: 24, height: 24))
-    }
-
-    func testAllInOneShiftBeforeFirstDragKeepsFixedSizeSelectionCentered() throws {
-        let (view, previews) = makeAllInOneOverlayView(
-            activePreset: .fixedSize(width: 200, height: 100, name: nil)
-        )
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 700, y: 500)))
-        let centered = try XCTUnwrap(previews.last)
-        XCTAssertEqual(centered, CGRect(x: 600, y: 450, width: 200, height: 100))
-
-        // Shift before the first drag must not move the fixed-size selection.
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
-        XCTAssertEqual(previews.last, centered)
-    }
-
-    func testAllInOneSecondDragDoesNotReusePreviousDragEndpoint() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 120, y: 100)))
-        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 400, y: 300)))
-        view.mouseUp(with: try makeMouseEvent(.leftMouseUp, at: NSPoint(x: 400, y: 300)))
-
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 200, y: 450)))
-        view.handleFlagsChanged(try makeFlagsChangedEvent(modifierFlags: .shift))
-
-        // A minimum square at the new press point — the previous drag's endpoint
-        // (400, 300) must not size this one.
-        XCTAssertEqual(try XCTUnwrap(previews.last), CGRect(x: 200, y: 426, width: 24, height: 24))
-    }
-
-    func testAllInOneAnnotationModePassesThroughDragsStartingInsideNearEdge() throws {
-        let (view, _) = makeAllInOneOverlayView(activePreset: .freeform)
-        view.passesThroughSelectionBody = true
-
-        // Selection rect is (200, 160, 300, 200): top edge y = 360.
-        // A point 10pt inside the top edge belongs to the annotation canvas…
-        XCTAssertFalse(view.wantsMouseEvents(at: CGPoint(x: 350, y: 350)))
-        // …so does the selection body…
-        XCTAssertFalse(view.wantsMouseEvents(at: CGPoint(x: 350, y: 260)))
-        // …while pressing right on the border still resizes…
-        XCTAssertTrue(view.wantsMouseEvents(at: CGPoint(x: 350, y: 358)))
-        // …including the inner half of the drawn handle dot (radius 3.5pt)…
-        XCTAssertTrue(view.wantsMouseEvents(at: CGPoint(x: 350, y: 356.5)))
-        // …and the outside reach stays generous.
-        XCTAssertTrue(view.wantsMouseEvents(at: CGPoint(x: 350, y: 370)))
-    }
-
-    func testAllInOneAnnotationModeKeepsCapturingUntilMouseUpDuringResize() throws {
-        let (view, _) = makeAllInOneOverlayView(activePreset: .freeform)
-        view.passesThroughSelectionBody = true
-
-        // Grab the top edge right on the border.
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 350, y: 358)))
-
-        // Mid-drag the pointer may stray far from the edge (min-size clamping,
-        // fast movement); the overlay must keep capturing or it loses mouseUp.
-        XCTAssertTrue(view.wantsMouseEvents(at: CGPoint(x: 350, y: 200)))
-        XCTAssertTrue(view.wantsMouseEvents(at: CGPoint(x: 60, y: 500)))
-
-        view.mouseUp(with: try makeMouseEvent(.leftMouseUp, at: NSPoint(x: 350, y: 330)))
-
-        // After the gesture ends, pass-through behavior is restored.
-        XCTAssertFalse(view.wantsMouseEvents(at: CGPoint(x: 350, y: 260)))
-    }
-
-    func testAllInOneAnnotationModeDragInsideNearEdgeDoesNotResizeSelection() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-        view.passesThroughSelectionBody = true
-
-        // Starting 10pt inside the top edge must not begin a resize; if the
-        // event is delivered directly it moves the selection instead of
-        // shrinking it.
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 350, y: 350)))
-        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 360, y: 340)))
-
-        XCTAssertEqual(try XCTUnwrap(previews.last), CGRect(x: 210, y: 150, width: 300, height: 200))
-    }
-
-    func testAllInOneAnnotationModeDragOnBorderStillResizesSelection() throws {
-        let (view, previews) = makeAllInOneOverlayView(activePreset: .freeform)
-        view.passesThroughSelectionBody = true
-
-        // Pressing within 3pt of the border (inside) still grabs the top edge.
-        view.mouseDown(with: try makeMouseEvent(.leftMouseDown, at: NSPoint(x: 350, y: 358)))
-        view.mouseDragged(with: try makeMouseEvent(.leftMouseDragged, at: NSPoint(x: 350, y: 330)))
-
-        XCTAssertEqual(try XCTUnwrap(previews.last), CGRect(x: 200, y: 160, width: 300, height: 170))
-    }
-
-    private func makeAreaOverlayView(
-        settings: AppSettings,
-        allowsMultiWindowSelection: Bool = true
-    ) -> CaptureOverlayView {
+    private func makeAreaOverlayView(settings: AppSettings) -> CaptureOverlayView {
         let frame = NSRect(x: 0, y: 0, width: 800, height: 600)
-        let view = CaptureOverlayView(
-            frame: frame,
-            settings: settings,
-            allowsMultiWindowSelection: allowsMultiWindowSelection
-        )
+        let view = CaptureOverlayView(frame: frame, settings: settings)
         let hostWindow = NSWindow(
             contentRect: frame,
             styleMask: [.borderless],
@@ -633,49 +270,6 @@ final class CaptureOverlayInteractionTests: XCTestCase {
         hostWindow.contentView = view
         view.setMode(.area)
         return view
-    }
-
-    func testSpaceLetsTheSelectionBodyBeGrabbedWhileAnnotating() {
-        let (view, _) = makeAllInOneOverlayView(activePreset: .freeform)
-        view.passesThroughSelectionBody = true
-        let body = CGPoint(x: 350, y: 260)
-
-        XCTAssertFalse(view.wantsMouseEvents(at: body))
-        view.isSpaceHeld = true
-        XCTAssertTrue(view.wantsMouseEvents(at: body))
-        view.isSpaceHeld = false
-        XCTAssertFalse(view.wantsMouseEvents(at: body))
-    }
-
-    /// Hosts the all-in-one selection overlay and records every live preview it
-    /// publishes, which is how the window observes selection changes.
-    private func makeAllInOneOverlayView(
-        activePreset: CapturePreset
-    ) -> (AllInOneSelectionOverlayView, PreviewRecorder) {
-        let frame = CGRect(x: 0, y: 0, width: 800, height: 600)
-        let view = AllInOneSelectionOverlayView(
-            frame: frame,
-            selectionRect: CGRect(x: 200, y: 160, width: 300, height: 200),
-            minSelectionSize: CGSize(width: 24, height: 24),
-            activePreset: activePreset
-        )
-        let hostWindow = NSWindow(
-            contentRect: frame,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        hostWindow.contentView = view
-
-        let recorder = PreviewRecorder()
-        view.onSelectionPreviewChanged = { recorder.rects.append($0) }
-        return (view, recorder)
-    }
-
-    @MainActor
-    private final class PreviewRecorder {
-        var rects: [CGRect] = []
-        var last: CGRect? { rects.last }
     }
 
     private func makeMouseEvent(

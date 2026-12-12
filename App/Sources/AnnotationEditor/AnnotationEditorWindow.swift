@@ -33,7 +33,6 @@ final class AnnotationEditorWindow: NSPanel, NSWindowDelegate {
         screenshotFilenameTemplate: String,
         onSave: @escaping (CGImage) -> Bool,
         onCopy: @escaping (CGImage) -> Void,
-        onPin: @escaping (CGImage, CGRect?) -> Void,
         onClose: @escaping () -> Void
     ) {
         let imgW = CGFloat(image.width)
@@ -124,12 +123,6 @@ final class AnnotationEditorWindow: NSPanel, NSWindowDelegate {
             onCopy: { [weak self] rendered in
                 onCopy(rendered)
                 MainActor.assumeIsolated {
-                    self?.close()
-                }
-            },
-            onPin: { [weak self] rendered in
-                MainActor.assumeIsolated {
-                    onPin(rendered, self?.frame)
                     self?.close()
                 }
             },
