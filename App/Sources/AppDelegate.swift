@@ -45,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureCoordinator!.recordingCoordinator = recordingCoordinator
         captureCoordinator!.historyCoordinator = historyCoordinator
         recordingCoordinator!.historyCoordinator = historyCoordinator
+        recordingCoordinator!.escapeInterceptor = { [weak self] in
+            self?.captureCoordinator?.handleEscapeDuringRecording() ?? false
+        }
         historyCoordinator!.onEditRecording = { [weak recordingCoordinator] source, onWillClose in
             recordingCoordinator?.openEditor(for: source, onWillClose: onWillClose)
         }

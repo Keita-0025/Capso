@@ -38,6 +38,34 @@ final class RecordingControlsEscapeTests: XCTestCase {
         XCTAssertEqual(harness.discards(), 0)
     }
 
+    func testPolicyDiscardsImmediatelyWithinGraceWindow() {
+        var policy = RecordingEscapeDiscardPolicy(instantDiscardWindow: 2.0, doublePressInterval: 0.6)
+        policy.reset(recordingStartTime: 100.0)
+
+        XCTAssertTrue(policy.handleEscape(at: 101.5))
+    }
+
+    func testPolicyRequiresDoublePressAfterGraceWindow() {
+        var policy = RecordingEscapeDiscardPolicy(instantDiscardWindow: 2.0, doublePressInterval: 0.6)
+        policy.reset(recordingStartTime: 100.0)
+
+        // First press after grace window does not discard.
+        XCTAssertFalse(policy.handleEscape(at: 103.0))
+        // Second press within interval discards.
+        XCTAssertTrue(policy.handleEscape(at: 103.4))
+    }
+
+    func testPolicyIgnoresSlowDoublePressAfterGraceWindow() {
+        var policy = RecordingEscapeDiscardPolicy(instantDiscardWindow: 2.0, doublePressInterval: 0.6)
+        policy.reset(recordingStartTime: 100.0)
+
+        XCTAssertFalse(policy.handleEscape(at: 103.0))
+        // Too slow: treated as a new first press.
+        XCTAssertFalse(policy.handleEscape(at: 104.0))
+        // Quick follow-up now discards.
+        XCTAssertTrue(policy.handleEscape(at: 104.3))
+    }
+
     private struct Harness {
         let bar: RecordingControlsWindow
         let discards: () -> Int
