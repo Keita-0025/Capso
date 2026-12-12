@@ -8,15 +8,13 @@ final class PreferencesWindow {
     private var window: NSWindow?
     private let settings: AppSettings
     private let permissionManager: PermissionManager
-    private let updateManager: UpdateManager?
     /// Called just before presenting the settings window so mutually exclusive
     /// windows (such as History) can be dismissed before activation.
     var onWillShow: (() -> Void)?
 
-    init(settings: AppSettings, permissionManager: PermissionManager, updateManager: UpdateManager? = nil) {
+    init(settings: AppSettings, permissionManager: PermissionManager) {
         self.settings = settings
         self.permissionManager = permissionManager
-        self.updateManager = updateManager
     }
 
     func show(tab: PreferencesTab? = nil) {
@@ -53,7 +51,7 @@ final class PreferencesWindow {
 
         let viewModel = PreferencesViewModel(settings: settings, permissionManager: permissionManager)
         let hostingView = NSHostingView(
-            rootView: PreferencesView(viewModel: viewModel, updateManager: updateManager, initialTab: tab)
+            rootView: PreferencesView(viewModel: viewModel, initialTab: tab)
         )
         window.contentView = Self.makeBackground(content: hostingView)
 

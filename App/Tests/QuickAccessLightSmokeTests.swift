@@ -99,7 +99,7 @@ final class QuickAccessLightSmokeTests: XCTestCase {
             captureRect: CGRect(x: 100, y: 100, width: 320, height: 200)
         )
         for _ in 0..<3 {
-            _ = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+            _ = coordinator.showQuickAccess(for: result, entryID: UUID())
         }
         settleRunLoop(for: 0.55)
 
@@ -136,7 +136,7 @@ final class QuickAccessLightSmokeTests: XCTestCase {
             captureRect: CGRect(x: 100, y: 100, width: 320, height: 200)
         )
         for _ in 0..<2 {
-            _ = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+            _ = coordinator.showQuickAccess(for: result, entryID: UUID())
         }
         settleRunLoop(for: 0.55)
 
@@ -191,7 +191,7 @@ final class QuickAccessLightSmokeTests: XCTestCase {
             captureRect: CGRect(x: 100, y: 100, width: 320, height: 200)
         )
         for _ in 0..<2 {
-            _ = coordinator.showQuickAccess(for: result, entryID: UUID(), autoUpload: false)
+            _ = coordinator.showQuickAccess(for: result, entryID: UUID())
         }
         settleRunLoop(for: 0.55)
 
@@ -217,9 +217,7 @@ final class QuickAccessLightSmokeTests: XCTestCase {
         let window = QuickAccessWindow(
             result: result,
             settings: settings,
-            screen: NSScreen.main,
-            shareCoordinator: nil,
-            autoUpload: false
+            screen: NSScreen.main
         )
         return (window, suiteName)
     }

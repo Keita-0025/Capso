@@ -2,31 +2,17 @@
 import AVFoundation
 import SwiftUI
 import HistoryKit
-import ShareKit
 
 struct HistoryItemView: View {
     let entry: HistoryEntry
     let coordinator: HistoryCoordinator
     var isSelected = false
-    var pageNumber: Int? = nil
-    var entriesForCollectionAction: [HistoryEntry]? = nil
-    var onRemoveFromCollection: (() -> Void)? = nil
-    var onMoveEarlier: (() -> Void)? = nil
-    var onMoveLater: (() -> Void)? = nil
     /// Lets the grid around the card decide what a drag carries: every
     /// selected card when this one is among them.
     var dragsWithSelection = false
     @State private var isHovered = false
     @State private var thumbnailImage: NSImage?
-
-    // Cloud upload state for this item
-    @State private var isUploading = false
-    @State private var showCloudFailureToast = false
-    @State private var cloudFailureMessage = ""
-
-    // Delete confirmation
     @State private var showDeleteConfirm = false
-
     @State private var durationText: String?
 
     private static let cornerRadius: CGFloat = 12
@@ -50,9 +36,6 @@ struct HistoryItemView: View {
         }
     }
 
-    /// The picture is the card: no caption row. Time and actions float on
-    /// it as glass while the pointer is over it; the selected card carries
-    /// the circling white light.
     var body: some View {
         ZStack {
             Color.clear
@@ -68,12 +51,7 @@ struct HistoryItemView: View {
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
 
-            // Page number badge when shown inside a PDF collection
-            if let pageNumber {
-                glassPill { Text("\(pageNumber)").monospacedDigit() }
-                    .padding(7)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else if isHovered {
+            if isHovered {
                 glassPill { Text(timeString) }
                     .padding(7)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -98,14 +76,6 @@ struct HistoryItemView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity)
             }
-
-            // Cloud upload failure toast overlay
-            if showCloudFailureToast {
-                cloudFailureToast
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 4)
-                    .transition(.opacity)
-            }
         }
         .shadow(color: .black.opacity(isHovered ? 0.32 : 0.18), radius: isHovered ? 12 : 5, y: isHovered ? 6 : 2)
         .overlay {
@@ -120,7 +90,6 @@ struct HistoryItemView: View {
         .animation(.spring(duration: 0.3, bounce: 0.3), value: isHovered)
         .animation(.easeOut(duration: 0.2), value: isSelected)
         .onHover { isHovered = $0 }
-        // Drag the card itself to drop the file into another app.
         .modifier(HistoryCardDrag(
             entryID: entry.id,
             withSelection: dragsWithSelection,
@@ -135,20 +104,13 @@ struct HistoryItemView: View {
         .onChange(of: entry.imageWidth) { _, _ in loadThumbnail() }
         .onChange(of: entry.imageHeight) { _, _ in loadThumbnail() }
         .contextMenu { contextMenu }
-        .sheet(isPresented: $showDeleteConfirm) {
-            DeleteConfirmSheet(
-                entry: entry,
-                onDelete: { alsoDeleteCloud in
-                    showDeleteConfirm = false
-                    Task {
-                        if alsoDeleteCloud {
-                            await coordinator.deleteCloudCopy(for: entry)
-                        }
-                        coordinator.deleteEntry(entry)
-                    }
-                },
-                onCancel: { showDeleteConfirm = false }
-            )
+        .alert(String(localized: "Delete capture?"), isPresented: $showDeleteConfirm) {
+            Button(String(localized: "Cancel"), role: .cancel) {}
+            Button(String(localized: "Delete"), role: .destructive) {
+                coordinator.deleteEntry(entry)
+            }
+        } message: {
+            Text("This will remove the capture from this Mac.")
         }
     }
 
@@ -169,74 +131,7 @@ struct HistoryItemView: View {
 
             actionButton("pencil") { coordinator.editEntry(entry) }
                 .help(String(localized: "Edit"))
-
-            if let onRemoveFromCollection {
-                actionButton("minus.circle", action: onRemoveFromCollection)
-                    .help(String(localized: "Remove from PDF Collection"))
-            }
         }
-    }
-
-    /// The file a drag carries: a ready-to-share copy of a screenshot, the
-    /// recording file itself.
-    private func performUpload() async {
-        guard !isUploading else { return }
-        isUploading = true
-        showCloudFailureToast = false
-        do {
-            _ = try await coordinator.uploadEntry(entry)
-        } catch let err as ShareError {
-            cloudFailureMessage = shareErrorMessage(err)
-            showCloudFailureToast = true
-            Task {
-                try? await Task.sleep(for: .seconds(4))
-                withAnimation { showCloudFailureToast = false }
-            }
-        } catch {
-            cloudFailureMessage = error.localizedDescription
-            showCloudFailureToast = true
-            Task {
-                try? await Task.sleep(for: .seconds(4))
-                withAnimation { showCloudFailureToast = false }
-            }
-        }
-        isUploading = false
-    }
-
-    private func shareErrorMessage(_ err: ShareError) -> String {
-        switch err {
-        case .invalidCredentials: return String(localized: "Cloud credentials are invalid.")
-        case .network(let u): return String(localized: "Network error: \(u)")
-        case .quotaExceeded: return String(localized: "Cloud quota exceeded.")
-        case .publicAccessUnreachable: return String(localized: "Upload OK but public URL unreachable.")
-        case .invalidURLPrefix(let r): return String(localized: "Invalid URL prefix: \(r)")
-        case .notConfigured: return String(localized: "Cloud sharing is not configured.")
-        case .unknown(let d): return String(localized: "Upload failed: \(d)")
-        }
-    }
-
-    // MARK: - Cloud Failure Toast
-
-    private var cloudFailureToast: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(.red)
-            Text(cloudFailureMessage)
-                .font(.system(size: 10))
-                .lineLimit(2)
-            Button {
-                withAnimation { showCloudFailureToast = false }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9))
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-        .padding(.horizontal, 4)
     }
 
     // MARK: - Thumbnail
@@ -278,37 +173,11 @@ struct HistoryItemView: View {
         Button("Copy to Clipboard") { coordinator.copyToClipboard(entry) }
         Button("Save to...") { coordinator.saveToFile(entry) }
         Button("Edit") { coordinator.editEntry(entry) }
-
-        if let onMoveEarlier {
-            Divider()
-            Button("Move Earlier", action: onMoveEarlier)
-        }
-        if let onMoveLater {
-            Button("Move Later", action: onMoveLater)
-        }
-
-        if onRemoveFromCollection == nil {
-            if let cloudURL = entry.cloudURL {
-                Button(String(localized: "Copy Cloud Link")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(cloudURL, forType: .string)
-                }
-            } else if coordinator.shareCoordinator != nil {
-                Button(String(localized: "Upload to Cloud")) {
-                    Task { await performUpload() }
-                }
-            }
-        }
-
         Divider()
         Button("Show in Finder") { coordinator.showInFinder(entry) }
         Divider()
-        if let onRemoveFromCollection {
-            Button("Remove from PDF Collection", role: .destructive, action: onRemoveFromCollection)
-        } else {
-            Button("Delete from History", role: .destructive) {
-                showDeleteConfirm = true
-            }
+        Button("Delete from History", role: .destructive) {
+            showDeleteConfirm = true
         }
     }
 
@@ -326,72 +195,6 @@ struct HistoryItemView: View {
     private func loadThumbnail() {
         guard let url = coordinator.thumbnailURL(for: entry) else { return }
         thumbnailImage = NSImage(contentsOf: url)
-    }
-}
-
-// MARK: - Delete Confirmation Sheet
-
-/// A custom sheet used for delete confirmation because SwiftUI's `.alert`
-/// does not support `Toggle` in its action builder.
-/// Shows a "Also delete from cloud" toggle only when the entry has a cloud URL.
-private struct DeleteConfirmSheet: View {
-    let entry: HistoryEntry
-    let onDelete: (Bool) -> Void
-    let onCancel: () -> Void
-
-    @State private var alsoDeleteFromCloud: Bool
-
-    init(entry: HistoryEntry, onDelete: @escaping (Bool) -> Void, onCancel: @escaping () -> Void) {
-        self.entry = entry
-        self.onDelete = onDelete
-        self.onCancel = onCancel
-        // Default to true (delete cloud copy) if one exists
-        _alsoDeleteFromCloud = State(initialValue: entry.cloudURL != nil)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Delete capture?")
-                    .font(.system(size: 14, weight: .semibold))
-
-                if entry.cloudURL != nil {
-                    Text("This will remove the capture from this Mac. You can also remove the cloud copy.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("This will remove the capture from this Mac.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if entry.cloudURL != nil {
-                Toggle(isOn: $alsoDeleteFromCloud) {
-                    Text("Also delete from cloud")
-                        .font(.system(size: 12))
-                }
-                .toggleStyle(.checkbox)
-            }
-
-            HStack {
-                Spacer()
-                Button(String(localized: "Cancel")) {
-                    onCancel()
-                }
-                .keyboardShortcut(.defaultAction)
-
-                Button(String(localized: "Delete")) {
-                    onDelete(alsoDeleteFromCloud)
-                }
-                .keyboardShortcut(.return, modifiers: .command)
-                .foregroundStyle(.red)
-                .buttonStyle(.borderedProminent)
-                .tint(.red.opacity(0.85))
-            }
-        }
-        .padding(20)
-        .frame(width: 320)
     }
 }
 
@@ -451,9 +254,6 @@ private struct LoopingVideoView: NSViewRepresentable {
     }
 }
 
-/// How a history card is dragged out. In a grid that can carry the whole
-/// selection (macOS 26), the card only names itself and the grid hands
-/// over the files; otherwise it hands over its own file.
 private struct HistoryCardDrag: ViewModifier {
     let entryID: UUID
     let withSelection: Bool
@@ -465,8 +265,6 @@ private struct HistoryCardDrag: ViewModifier {
         } else {
             content.onDrag {
                 guard let url = url() else { return NSItemProvider() }
-                // The same white streak that follows a card dragged out
-                // of the corner.
                 DragTrail.followPointerUntilRelease()
                 return NSItemProvider(object: url as NSURL)
             }

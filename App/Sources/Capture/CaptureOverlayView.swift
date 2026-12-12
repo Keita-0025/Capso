@@ -8,10 +8,6 @@ import SharedKit
 extension Notification.Name {
     static let openPreferencesTab = Notification.Name("openPreferencesTab")
     static let openScreenshotSettings = Notification.Name("openScreenshotSettings")
-    static let capturePresetChanged = Notification.Name("capturePresetChanged")
-    /// Syncs multi-window selection across per-screen capture overlays.
-    /// `userInfo["windowIDs"]` is `[NSNumber]` of `CGWindowID` values.
-    static let multiWindowSelectionChanged = Notification.Name("multiWindowSelectionChanged")
     /// Posted by PreferencesWindow when the window is already open and the
     /// caller wants the visible Preferences UI to switch to a specific tab.
     /// Only PreferencesView observes this — NOT AppDelegate (which would cause
@@ -28,18 +24,10 @@ enum CaptureOverlayMode {
 final class CaptureOverlayView: NSView {
     var onSelectionComplete: ((CGRect) -> Void)?
     var onWindowSelected: ((CGWindowID) -> Void)?
-    /// Fired when Shift is released with two or more windows selected.
-    var onWindowsSelected: (([CGWindowID]) -> Void)?
     var onCancel: (() -> Void)?
     var onSpaceToggle: (() -> Void)?
 
     private let settings: AppSettings
-    /// When true, preset features (R-key, ratio lock) are disabled.
-    /// Used by OCR and Recording overlays which always use freeform selection.
-    private let presetsDisabled: Bool
-    /// Screenshot window capture supports Shift multi-select; recording keeps
-    /// its existing single-window behavior even though it shares this view.
-    private let allowsMultiWindowSelection: Bool
 
     private var mode: CaptureOverlayMode = .area
     private var isDragging = false
@@ -60,28 +48,16 @@ final class CaptureOverlayView: NSView {
     /// Where this pass of `draw` put the pointer light; nil hides it.
     private var glowPointThisDraw: NSPoint?
 
-    /// The currently active capture preset. Starts from settings and can be
-    /// changed at runtime via R-key cycling.
-    private var activePreset: CapturePreset
-
-    // Window selection state
+    // Window selection state (used by Record Window mode)
     private var hoveredWindowID: CGWindowID?
     private var hoveredWindowFrame: CGRect = .zero
     private var hoveredWindowName: String = ""
     private var availableWindows: [WindowInfo] = []
-    /// Ordered by selection time; capture reorders to front-to-back z-order.
-    private var selectedWindowIDs: [CGWindowID] = []
-    private var isShiftHeld = false
 
-    // Window snapping for the All-in-One overlay: hovering a window highlights
-    // it and a plain click snaps the selection to its frame. Only an area
-    // overlay that explicitly receives candidates uses this; every other area
-    // capture gets an empty list and behaves exactly as before.
-    private var windowSnapCandidates: [WindowInfo] = []
-    private var snapPressWindow: WindowInfo?
-    private var snapPressPoint: NSPoint = .zero
-    private var snapDragExceeded = false
-    private static let snapDragThreshold: CGFloat = 3
+    // Tap-vs-drag detection so a plain tap dismisses the area capture overlay.
+    private var pressPoint: NSPoint = .zero
+    private var dragExceededThreshold = false
+    private static let tapDragThreshold: CGFloat = 3
 
     private var cursorHidden = false
 
@@ -90,33 +66,16 @@ final class CaptureOverlayView: NSView {
     var frozenBackground: CGImage?
 
     // Overlay appearance
-    private let selectionBorderColor = NSColor.white
-    // Use a neutral gray glass tint instead of pure white so the selected
-    // region still reads against bright backgrounds while remaining soft on
-    // dark ones.
-    private let selectionFillColor = NSColor(white: 0.78, alpha: 0.20)
-    private let selectionInnerStrokeColor = NSColor.white.withAlphaComponent(0.30)
     private let windowHighlightColor = NSColor.systemBlue.withAlphaComponent(0.3)
     private let windowBorderColor = NSColor.systemBlue
-    private let dimensionFont = NSFont.safeMonospacedSystemFont(ofSize: 12, weight: .medium)
     private let dimensionBgColor = NSColor.black.withAlphaComponent(0.7)
     private let dimensionTextColor = NSColor.white
 
-    nonisolated(unsafe) private var presetObserver: Any?
-    nonisolated(unsafe) private var multiWindowSelectionObserver: Any?
-
     init(
         frame: NSRect,
-        settings: AppSettings,
-        presetsDisabled: Bool = false,
-        allowsMultiWindowSelection: Bool = true
+        settings: AppSettings
     ) {
         self.settings = settings
-        // Presets are disabled when explicitly requested (OCR/Recording) or when
-        // the user has turned off the feature in Settings.
-        self.presetsDisabled = presetsDisabled || !settings.capturePresetsEnabled
-        self.allowsMultiWindowSelection = allowsMultiWindowSelection
-        self.activePreset = self.presetsDisabled ? .freeform : settings.capturePreset
         super.init(frame: frame)
         glowCursor.attach(to: self)
         addTrackingArea(NSTrackingArea(
@@ -125,57 +84,6 @@ final class CaptureOverlayView: NSView {
             owner: self,
             userInfo: nil
         ))
-
-        if allowsMultiWindowSelection {
-            multiWindowSelectionObserver = NotificationCenter.default.addObserver(
-                forName: .multiWindowSelectionChanged,
-                object: nil,
-                queue: .main
-            ) { [weak self] note in
-                let ids: [CGWindowID] = (note.userInfo?["windowIDs"] as? [NSNumber])?
-                    .map { CGWindowID(truncating: $0) } ?? []
-                let isFromSelf = note.object as AnyObject? === self
-                MainActor.assumeIsolated {
-                    guard let self, !isFromSelf else { return }
-                    self.selectedWindowIDs = ids
-                    self.needsDisplay = true
-                }
-            }
-        }
-
-        // Listen for preset changes from other overlay views (multi-screen sync)
-        guard !self.presetsDisabled else { return }
-        presetObserver = NotificationCenter.default.addObserver(
-            forName: .capturePresetChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let newPreset = self.settings.capturePreset
-                guard newPreset != self.activePreset else { return }
-                self.activePreset = newPreset
-
-                if self.activePreset.isFixedSize {
-                    self.restoreCursorIfNeeded()
-                } else if !self.cursorHidden, case .area = self.mode {
-                    NSCursor.hide()
-                    self.cursorHidden = true
-                }
-
-                self.setNeedsDisplay(self.bounds)
-                self.display()
-            }
-        }
-    }
-
-    deinit {
-        if let presetObserver {
-            NotificationCenter.default.removeObserver(presetObserver)
-        }
-        if let multiWindowSelectionObserver {
-            NotificationCenter.default.removeObserver(multiWindowSelectionObserver)
-        }
     }
 
     @available(*, unavailable)
@@ -187,23 +95,8 @@ final class CaptureOverlayView: NSView {
         dragEnd = .zero
         hoveredWindowID = nil
         currentMouseLocation = nil
-        selectedWindowIDs = []
-        isShiftHeld = false
         centerLockKeyHeld = false
-        snapPressWindow = nil
-        snapDragExceeded = false
-        needsDisplay = true
-    }
-
-    /// Windows the area overlay can snap to. All-in-One calls this so a window
-    /// can be picked without leaving the first overlay for a separate Window
-    /// mode pass.
-    func setWindowSnapCandidates(_ windows: [WindowInfo]) {
-        windowSnapCandidates = windows
-        // The list arrives asynchronously, often with the pointer already
-        // resting somewhere: resolve the hover immediately so the highlight
-        // shows up without requiring a mouse move.
-        refreshWindowSnapHover()
+        dragExceededThreshold = false
         needsDisplay = true
     }
 
@@ -217,10 +110,7 @@ final class CaptureOverlayView: NSView {
         // In window selection mode, keep the normal cursor visible so
         // the user can see where they're pointing.
         if case .area = mode {
-            if activePreset.isFixedSize {
-                // Fixed-size mode: keep system cursor visible (the rectangle replaces the reticle)
-                restoreCursorIfNeeded()
-            } else if !cursorHidden {
+            if !cursorHidden {
                 NSCursor.hide()
                 cursorHidden = true
             }
@@ -250,7 +140,7 @@ final class CaptureOverlayView: NSView {
             restoreCursorIfNeeded()
             currentMouseLocation = nil
             needsDisplay = true
-        } else if !activePreset.isFixedSize, !cursorHidden {
+        } else if !cursorHidden {
             NSCursor.hide()
             cursorHidden = true
         }
@@ -291,39 +181,6 @@ final class CaptureOverlayView: NSView {
         needsDisplay = true
     }
 
-    // MARK: - Preset Cycling
-
-    /// Cycle through visible presets. `forward == true` means +1, `false` means -1.
-    private func cyclePreset(forward: Bool) {
-        let presets = settings.visiblePresets
-        guard !presets.isEmpty else { return }
-
-        let currentIndex = presets.firstIndex(of: activePreset) ?? 0
-        let count = presets.count
-        let newIndex = forward
-            ? (currentIndex + 1) % count
-            : (currentIndex - 1 + count) % count
-
-        activePreset = presets[newIndex]
-        settings.capturePreset = activePreset
-
-        // Update cursor visibility: fixed-size shows system cursor, others hide it
-        if activePreset.isFixedSize {
-            restoreCursorIfNeeded()
-        } else if !cursorHidden {
-            NSCursor.hide()
-            cursorHidden = true
-        }
-
-        // Force synchronous redraw — needsDisplay alone may not flush
-        // at .screenSaver window level without a mouse event to drive the run loop
-        setNeedsDisplay(bounds)
-        display()
-
-        // Notify other overlay views (multi-screen) to sync their preset
-        NotificationCenter.default.post(name: .capturePresetChanged, object: self)
-    }
-
     // MARK: - Drawing
 
     override func draw(_ dirtyRect: NSRect) {
@@ -357,39 +214,8 @@ final class CaptureOverlayView: NSView {
     private func drawAreaMode(in context: CGContext) {
         if isDragging {
             drawSelectionBox(self.selectionRect, in: context)
-            glowPointThisDraw = currentMouseLocation
-        } else {
-            // Before dragging: either fixed-size rectangle preview or crosshair
-
-            if let fixedSize = activePreset.fixedPixelSize {
-                // Fixed-size mode: draw a centered rectangle at cursor position
-                if let loc = currentMouseLocation {
-                    let fixedRect = CGRect(
-                        x: loc.x - CGFloat(fixedSize.width) / 2,
-                        y: loc.y - CGFloat(fixedSize.height) / 2,
-                        width: CGFloat(fixedSize.width),
-                        height: CGFloat(fixedSize.height)
-                    )
-                    drawSelectionBox(fixedRect, in: context)
-                }
-            } else {
-                // Hovering a window highlights and outlines it,
-                // using the same visual language as the dedicated Window mode.
-                if hoveredWindowID != nil {
-                    context.saveGState()
-                    context.clip(to: bounds)
-                    highlightWindow(
-                        frame: hoveredWindowFrame,
-                        name: hoveredWindowName,
-                        showLabel: true,
-                        in: context
-                    )
-                    context.restoreGState()
-                }
-                // Freeform or aspect-ratio mode: the pointer light
-                glowPointThisDraw = currentMouseLocation
-            }
         }
+        glowPointThisDraw = currentMouseLocation
     }
 
     private func drawSelectionBox(_ rect: CGRect, in context: CGContext) {
@@ -457,39 +283,13 @@ final class CaptureOverlayView: NSView {
     }
 
     private func drawWindowSelectionMode(in context: CGContext) {
-        let selectedSet = Set(selectedWindowIDs)
-
-        // Keep multi-selected windows highlighted.
-        for window in availableWindows where selectedSet.contains(window.id) {
+        if hoveredWindowID != nil {
             highlightWindow(
-                frame: window.frame,
-                name: displayName(for: window),
-                showLabel: false,
+                frame: hoveredWindowFrame,
+                name: hoveredWindowName,
+                showLabel: true,
                 in: context
             )
-        }
-
-        // Hover highlight (and label) for the window under the cursor.
-        if let hoveredID = hoveredWindowID {
-            if selectedSet.contains(hoveredID) {
-                let viewRect = screenRectToViewRect(hoveredWindowFrame)
-                drawWindowLabel(name: hoveredWindowName, for: viewRect, in: context)
-            } else {
-                highlightWindow(
-                    frame: hoveredWindowFrame,
-                    name: hoveredWindowName,
-                    showLabel: true,
-                    in: context
-                )
-            }
-        }
-
-        if allowsMultiWindowSelection {
-            if selectedWindowIDs.count >= 1 {
-                drawMultiWindowCountBadge(count: selectedWindowIDs.count, in: context)
-            } else {
-                drawWindowSelectionHintBadge(in: context)
-            }
         }
     }
 
@@ -564,49 +364,6 @@ final class CaptureOverlayView: NSView {
             return window.title
         }
         return "\(window.appName) — \(window.title)"
-    }
-
-    private func drawWindowSelectionHintBadge(in context: CGContext) {
-        drawBottomHintBadge(
-            text: String(localized: "Hold ⇧ and click to select multiple windows"),
-            in: context
-        )
-    }
-
-    private func drawMultiWindowCountBadge(count: Int, in context: CGContext) {
-        drawBottomHintBadge(
-            text: String(localized: "\(count) windows selected — release ⇧ to capture"),
-            in: context
-        )
-    }
-
-    private func drawBottomHintBadge(text: String, in context: CGContext) {
-        let font = NSFont.safeSystemFont(ofSize: 13, weight: .medium)
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: dimensionTextColor
-        ]
-        let size = (text as NSString).size(withAttributes: attributes)
-        let paddingH: CGFloat = 12
-        let paddingV: CGFloat = 8
-        let badgeWidth = size.width + paddingH * 2
-        let badgeHeight = size.height + paddingV * 2
-
-        let visibleRect = visibleScreenRectInViewCoordinates()
-        let badgeX = visibleRect.midX - badgeWidth / 2
-        let badgeY = visibleRect.minY + 24
-        let bgRect = CGRect(x: badgeX, y: badgeY, width: badgeWidth, height: badgeHeight)
-
-        context.setFillColor(dimensionBgColor.cgColor)
-        let path = CGPath(roundedRect: bgRect, cornerWidth: 8, cornerHeight: 8, transform: nil)
-        context.addPath(path)
-        context.fillPath()
-
-        let textPoint = NSPoint(
-            x: badgeX + paddingH,
-            y: badgeY + (badgeHeight - size.height) / 2
-        )
-        (text as NSString).draw(at: textPoint, withAttributes: attributes)
     }
 
     private func drawWindowLabel(name: String, for rect: CGRect, in context: CGContext) {
@@ -703,50 +460,12 @@ final class CaptureOverlayView: NSView {
 
     /// Find which window contains the given screen-coordinate point.
     private func windowUnderCursor(at screenPoint: CGPoint) -> WindowInfo? {
-        // Windows are in z-order from front to back; return the first (topmost) match
-        for window in hitTestWindows {
+        for window in availableWindows {
             if window.frame.contains(screenPoint) {
                 return window
             }
         }
         return nil
-    }
-
-    /// Windows that participate in hit testing for the current mode: the
-    /// selectable list in Window mode, the snap candidates in area mode.
-    private var hitTestWindows: [WindowInfo] {
-        if case .windowSelection = mode { return availableWindows }
-        return windowSnapCandidates
-    }
-
-    private func windowAtViewPoint(_ point: NSPoint) -> WindowInfo? {
-        guard !windowSnapCandidates.isEmpty else { return nil }
-        return windowUnderCursor(at: viewPointToScreenPoint(point))
-    }
-
-    /// Recompute the hovered window from the current pointer. Fixed-size
-    /// presets capture immediately on press, so they never snap.
-    private func refreshWindowSnapHover() {
-        guard case .area = mode else { return }
-        guard !windowSnapCandidates.isEmpty,
-              !isDragging,
-              activePreset.fixedPixelSize == nil,
-              let currentMouseLocation,
-              let window = windowAtViewPoint(currentMouseLocation) else {
-            hoveredWindowID = nil
-            return
-        }
-        hoveredWindowID = window.id
-        hoveredWindowFrame = window.frame
-        hoveredWindowName = displayName(for: window)
-    }
-
-    /// The view-local selection rect for a snapped window, clipped to this
-    /// display so the resulting capture rect is always on-screen.
-    private func snappedSelectionRect(for window: WindowInfo) -> CGRect? {
-        let clipped = screenRectToViewRect(window.frame).intersection(bounds)
-        guard !clipped.isNull, clipped.width >= 2, clipped.height >= 2 else { return nil }
-        return clipped
     }
 
     /// Convert view-local bottom-left coordinates to ScreenCaptureKit global
@@ -765,33 +484,12 @@ final class CaptureOverlayView: NSView {
         switch mode {
         case .area:
             let loc = convert(event.locationInWindow, from: nil)
-            // Seed the pointer and Shift state before any early return so a
-            // Shift press that lands before the first mouseDragged recomputes
-            // from this press point instead of `.zero` or the previous drag's
-            // endpoint.
             lastRawEnd = loc
             squareLock = event.modifierFlags.contains(.shift)
             centerLockKeyHeld = isCenterLockKeyPressed(alongside: event)
 
-            // Remember what the press landed on. A drag past the threshold
-            // cancels the snap so freeform selection still wins when the user
-            // actually drags.
-            snapPressPoint = loc
-            snapDragExceeded = false
-            snapPressWindow = windowAtViewPoint(loc)
-
-            // Fixed-size: no drag — capture immediately centered on cursor
-            if let fixedSize = activePreset.fixedPixelSize {
-                let fixedRect = CGRect(
-                    x: loc.x - CGFloat(fixedSize.width) / 2,
-                    y: loc.y - CGFloat(fixedSize.height) / 2,
-                    width: CGFloat(fixedSize.width),
-                    height: CGFloat(fixedSize.height)
-                )
-                restoreCursorIfNeeded()
-                onSelectionComplete?(fixedRect)
-                return
-            }
+            pressPoint = loc
+            dragExceededThreshold = false
 
             isDragging = true
             dragStart = loc
@@ -800,30 +498,18 @@ final class CaptureOverlayView: NSView {
 
         case .windowSelection:
             if let windowID = hoveredWindowID {
-                handleWindowClick(windowID, modifierFlags: event.modifierFlags)
+                restoreCursor()
+                onWindowSelected?(windowID)
             }
         }
     }
 
-    func handleWindowClick(
-        _ windowID: CGWindowID,
-        modifierFlags: NSEvent.ModifierFlags
-    ) {
-        if allowsMultiWindowSelection, modifierFlags.contains(.shift) {
-            toggleWindowSelection(windowID)
-        } else {
-            restoreCursor()
-            onWindowSelected?(windowID)
-        }
-    }
-
-    /// Apply aspect-ratio constraint to a raw drag endpoint, clamped to view bounds.
+    /// Apply 1:1 square constraint when Shift is held, clamped to view bounds.
     private func constrainedDragEnd(rawEnd: NSPoint) -> NSPoint {
-        let resolvedRatio = CaptureSelectionGeometry.selectionAspectRatio(
-            presetRatio: activePreset.isFixedSize ? nil : activePreset.ratio,
+        guard let ratio = CaptureSelectionGeometry.selectionAspectRatio(
+            presetRatio: nil,
             squareLock: squareLock
-        )
-        guard let ratio = resolvedRatio else {
+        ) else {
             return rawEnd
         }
 
@@ -833,7 +519,6 @@ final class CaptureOverlayView: NSView {
         var endX: CGFloat
         var endY: CGFloat
 
-        // Use the axis with the larger absolute delta as the controlling axis
         if abs(dx) >= abs(dy) {
             let constrainedH = abs(dx) / ratio
             endX = dragStart.x + dx
@@ -844,8 +529,6 @@ final class CaptureOverlayView: NSView {
             endY = dragStart.y + dy
         }
 
-        // Clamp to view bounds while maintaining the aspect ratio.
-        // If either axis goes out of bounds, shrink back along both axes.
         let minX: CGFloat = 0
         let minY: CGFloat = 0
         let maxX = bounds.width
@@ -881,18 +564,15 @@ final class CaptureOverlayView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard case .area = mode else { return }
         let rawEnd = convert(event.locationInWindow, from: nil)
-        if !snapDragExceeded,
-           hypot(rawEnd.x - snapPressPoint.x, rawEnd.y - snapPressPoint.y) > Self.snapDragThreshold {
-            snapDragExceeded = true
-            snapPressWindow = nil
+        if !dragExceededThreshold,
+           hypot(rawEnd.x - pressPoint.x, rawEnd.y - pressPoint.y) > Self.tapDragThreshold {
+            dragExceededThreshold = true
         }
         lastRawEnd = rawEnd
         squareLock = event.modifierFlags.contains(.shift)
         dragEnd = constrainedDragEnd(rawEnd: rawEnd)
-        // Reticle tracks the constrained corner so it stays on the selection edge
         currentMouseLocation = reticlePoint
 
-        // Ensure cursor stays hidden during drag (it can reappear on screen edges)
         if !cursorHidden {
             NSCursor.hide()
             cursorHidden = true
@@ -903,28 +583,16 @@ final class CaptureOverlayView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         guard case .area = mode else { return }
-        // Fixed-size mode already captured in mouseDown — skip mouseUp
-        guard !activePreset.isFixedSize else { return }
         let rawEnd = convert(event.locationInWindow, from: nil)
         squareLock = event.modifierFlags.contains(.shift)
         dragEnd = constrainedDragEnd(rawEnd: rawEnd)
         isDragging = false
 
         let rect = selectionRect
-        let isTap = !snapDragExceeded
-            && hypot(rawEnd.x - snapPressPoint.x, rawEnd.y - snapPressPoint.y) <= Self.snapDragThreshold
-        // A click (no meaningful drag) on a window snaps the selection to that
-        // window instead of starting a zero-size area capture. Otherwise a
-        // plain tap dismisses the capture overlay.
+        let isTap = !dragExceededThreshold
+            && hypot(rawEnd.x - pressPoint.x, rawEnd.y - pressPoint.y) <= Self.tapDragThreshold
         if rect.width <= 5 || rect.height <= 5 {
             if isTap {
-                if let window = snapPressWindow,
-                   let snapped = snappedSelectionRect(for: window) {
-                    restoreCursorIfNeeded()
-                    onSelectionComplete?(snapped)
-                    needsDisplay = true
-                    return
-                }
                 cancelOverlay()
                 needsDisplay = true
                 return
@@ -938,25 +606,18 @@ final class CaptureOverlayView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        // The panel's transparent margin still passes moves through to us.
         currentMouseLocation = isPointerOverPanel ? nil : convert(event.locationInWindow, from: nil)
 
         switch mode {
         case .area:
-            // Hover-to-select window, so All-in-One needs one click instead of
-            // a trip through the separate Window mode.
-            refreshWindowSnapHover()
+            break
         case .windowSelection:
             if let currentMouseLocation {
                 let screenPoint = viewPointToScreenPoint(currentMouseLocation)
                 if let window = windowUnderCursor(at: screenPoint) {
                     hoveredWindowID = window.id
                     hoveredWindowFrame = window.frame
-                    if window.appName.isEmpty || window.title == window.appName {
-                        hoveredWindowName = window.title
-                    } else {
-                        hoveredWindowName = "\(window.appName) — \(window.title)"
-                    }
+                    hoveredWindowName = displayName(for: window)
                 } else {
                     hoveredWindowID = nil
                 }
@@ -987,16 +648,9 @@ final class CaptureOverlayView: NSView {
             return
         }
         if event.keyCode == 53 { // ESC
-            if !handleEscapeKey() {
-                cancelOverlay()
-            }
+            cancelOverlay()
         } else if event.keyCode == 49 { // Space
             requestSpaceToggle()
-        } else if event.keyCode == 15 { // R key
-            guard case .area = mode, !isDragging, !presetsDisabled else { return }
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            let backward = flags.contains(.shift)
-            cyclePreset(forward: !backward)
         }
     }
 
@@ -1022,10 +676,6 @@ final class CaptureOverlayView: NSView {
         recomputeConstrainedSelection()
     }
 
-    /// Shared entry for key-down/up from the view and the window's local
-    /// monitor so center lock toggles live even when this view is not first
-    /// responder. Returns `true` when the extra key was handled and should
-    /// not propagate (for example to ⌘C).
     @discardableResult
     func handleCenterLockKeyEvent(_ event: NSEvent) -> Bool {
         let shortcut = settings.squareCenterLockShortcut
@@ -1064,17 +714,8 @@ final class CaptureOverlayView: NSView {
         )
     }
 
-    /// Shared entry for both the view's `flagsChanged` and the window's local
-    /// flags monitor so Shift-release confirmation and the live square lock stay
-    /// reliable even when the dragging view is not first responder.
-    func handleFlagsChanged(_ event: NSEvent, allowsNonKeyConfirmation: Bool = false) {
+    func handleFlagsChanged(_ event: NSEvent) {
         updateSquareLockDuringDrag(with: event)
-        guard allowsMultiWindowSelection else { return }
-        let shiftNow = event.modifierFlags.contains(.shift)
-        if (isShiftHeld || allowsNonKeyConfirmation) && !shiftNow {
-            confirmMultiWindowSelectionIfNeeded(allowsNonKeyConfirmation: allowsNonKeyConfirmation)
-        }
-        isShiftHeld = shiftNow
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -1084,73 +725,6 @@ final class CaptureOverlayView: NSView {
     func requestSpaceToggle() {
         guard !isDragging, onSpaceToggle != nil else { return }
         onSpaceToggle?()
-    }
-
-    /// Returns `true` when Esc cleared a multi-window selection instead of cancelling.
-    @discardableResult
-    func handleEscapeKey() -> Bool {
-        guard allowsMultiWindowSelection,
-              case .windowSelection = mode,
-              !selectedWindowIDs.isEmpty else {
-            return false
-        }
-        clearMultiWindowSelection()
-        return true
-    }
-
-    private func toggleWindowSelection(_ windowID: CGWindowID) {
-        if let index = selectedWindowIDs.firstIndex(of: windowID) {
-            selectedWindowIDs.remove(at: index)
-        } else {
-            selectedWindowIDs.append(windowID)
-        }
-        // Keep Shift-held tracking in sync even if flagsChanged hasn't fired yet.
-        isShiftHeld = true
-        broadcastMultiWindowSelection()
-        needsDisplay = true
-    }
-
-    private func clearMultiWindowSelection() {
-        guard !selectedWindowIDs.isEmpty else { return }
-        selectedWindowIDs = []
-        broadcastMultiWindowSelection()
-        needsDisplay = true
-    }
-
-    private func broadcastMultiWindowSelection() {
-        NotificationCenter.default.post(
-            name: .multiWindowSelectionChanged,
-            object: self,
-            userInfo: [
-                "windowIDs": selectedWindowIDs.map { NSNumber(value: $0) }
-            ]
-        )
-    }
-
-    /// Confirm multi-window capture when Shift is released with a non-empty set.
-    /// IDs are reordered to match `availableWindows` front-to-back z-order.
-    private func confirmMultiWindowSelectionIfNeeded(allowsNonKeyConfirmation: Bool = false) {
-        guard case .windowSelection = mode, !selectedWindowIDs.isEmpty else { return }
-        // Multi-screen overlays each install a flags monitor; only the key
-        // window should fire the local callback. The single global monitor
-        // owner may confirm when the app is frontmost elsewhere and none is key.
-        if !allowsNonKeyConfirmation, let window, !window.isKeyWindow { return }
-
-        let selectedSet = Set(selectedWindowIDs)
-        var ordered = availableWindows.map(\.id).filter { selectedSet.contains($0) }
-        for id in selectedWindowIDs where !ordered.contains(id) {
-            ordered.append(id)
-        }
-
-        // Clear first so a second flags delivery (view + monitor) is a no-op.
-        selectedWindowIDs = []
-        broadcastMultiWindowSelection()
-        restoreCursor()
-        if ordered.count == 1, let windowID = ordered.first {
-            onWindowSelected?(windowID)
-        } else {
-            onWindowsSelected?(ordered)
-        }
     }
 
     private func cancelCurrentSelection() {

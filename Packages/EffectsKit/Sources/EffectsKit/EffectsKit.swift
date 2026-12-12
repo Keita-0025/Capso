@@ -1,2 +1,2 @@
-// EffectsKit — Recording effects for Capso
-// Public API: ClickMonitor, ClickHighlightWindow, KeyPressMonitor, KeystrokeFormatter
+// EffectsKit — Cursor telemetry for Capso recording editor
+// Public API: CursorEvent, CursorTelemetry

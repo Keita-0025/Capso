@@ -85,43 +85,6 @@ final class AnnotationCanvasClipboardShortcutTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in copiedRenderedImage = true },
-            onPin: { _, _ in },
-            onClose: {}
-        )
-        defer { window.close() }
-
-        let source = RectangleObject(rect: CGRect(x: 20, y: 30, width: 80, height: 50))
-        window.document.addObject(source)
-        window.show()
-        window.contentView?.layoutSubtreeIfNeeded()
-
-        let canvas = try XCTUnwrap(firstSubview(of: AnnotationCanvasNSView.self, in: window.contentView))
-        canvas.annotationClipboard = clipboard
-        let focusView = ShortcutFocusView()
-        window.contentView?.addSubview(focusView)
-        XCTAssertTrue(window.makeFirstResponder(focusView))
-
-        let event = try commandEvent(character: "c", keyCode: 8, windowNumber: window.windowNumber)
-        window.sendEvent(event)
-
-        XCTAssertFalse(copiedRenderedImage)
-        let destination = AnnotationDocument(imageSize: CGSize(width: 400, height: 300))
-        XCTAssertTrue(clipboard.paste(into: destination, offset: .zero))
-        let pasted = try XCTUnwrap(destination.objects.first as? RectangleObject)
-        XCTAssertEqual(pasted.rect, source.rect)
-    }
-
-    func testInlineEditorDispatchesCommandCToTheCanvasSelection() throws {
-        let screen = try XCTUnwrap(NSScreen.main)
-        let clipboard = AnnotationClipboard()
-        var copiedRenderedImage = false
-        let window = InlineAnnotationEditorWindow(
-            image: try makeImage(),
-            screen: screen,
-            screenLocalRect: CGRect(x: 100, y: 100, width: 400, height: 300),
-            onSave: { _ in },
-            onCopy: { _ in copiedRenderedImage = true },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window.close() }
@@ -157,28 +120,6 @@ final class AnnotationCanvasClipboardShortcutTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in copied.fulfill() },
-            onPin: { _, _ in },
-            onClose: {}
-        )
-        defer { window.close() }
-
-        window.show()
-        window.contentView?.layoutSubtreeIfNeeded()
-        window.sendEvent(try commandEvent(character: "c", keyCode: 8, windowNumber: window.windowNumber))
-
-        wait(for: [copied], timeout: 1)
-    }
-
-    func testInlineEditorCommandCFallsBackToCopyRenderedImageWhenNothingIsSelected() throws {
-        let screen = try XCTUnwrap(NSScreen.main)
-        let copied = expectation(description: "Inline editor image copied with ⌘C")
-        let window = InlineAnnotationEditorWindow(
-            image: try makeImage(),
-            screen: screen,
-            screenLocalRect: CGRect(x: 100, y: 100, width: 400, height: 300),
-            onSave: { _ in },
-            onCopy: { _ in copied.fulfill() },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window.close() }
@@ -201,7 +142,6 @@ final class AnnotationCanvasClipboardShortcutTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in copied.fulfill() },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window.close() }
@@ -226,28 +166,6 @@ final class AnnotationCanvasClipboardShortcutTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in copied.fulfill() },
-            onPin: { _, _ in },
-            onClose: {}
-        )
-        defer { window.close() }
-
-        window.show()
-        window.contentView?.layoutSubtreeIfNeeded()
-        window.sendEvent(try returnEvent(windowNumber: window.windowNumber))
-
-        wait(for: [copied], timeout: 1)
-    }
-
-    func testInlineEditorReturnCopiesTheRenderedImage() throws {
-        let screen = try XCTUnwrap(NSScreen.main)
-        let copied = expectation(description: "Inline editor image copied with Return")
-        let window = InlineAnnotationEditorWindow(
-            image: try makeImage(),
-            screen: screen,
-            screenLocalRect: CGRect(x: 100, y: 100, width: 400, height: 300),
-            onSave: { _ in },
-            onCopy: { _ in copied.fulfill() },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window.close() }
@@ -266,7 +184,6 @@ final class AnnotationCanvasClipboardShortcutTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window.close() }
@@ -301,7 +218,6 @@ final class AnnotationCanvasClipboardShortcutTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window.close() }

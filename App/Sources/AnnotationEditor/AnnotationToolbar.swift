@@ -26,7 +26,6 @@ struct AnnotationToolbar: View {
     let onRedo: () -> Void
     let onSave: () -> Void
     let onCopy: () -> Void
-    let onPin: () -> Void
     let dragThumbnail: NSImage
     let onPrepareDrag: () -> Void
     let onDragFileURL: () -> URL?
@@ -229,9 +228,6 @@ struct AnnotationToolbar: View {
             dragActionButton
 
             copyActionButton
-
-            AnnotationToolbarIconButton(systemName: "pin", help: "Pin", action: onPin)
-                .keyboardShortcut("p", modifiers: .command)
 
             AnnotationToolbarIconButton(
                 systemName: "square.and.arrow.down",

@@ -17,7 +17,6 @@ struct AnnotationEditorView: View {
     let onSave: (CGImage) -> Void
     let onSaveAs: (CGImage) -> Void
     let onCopy: (CGImage) -> Void
-    let onPin: (CGImage) -> Void
     let onDragStarted: () -> Void
     let onDragEnded: () -> Void
     let onCancel: () -> Void
@@ -38,7 +37,6 @@ struct AnnotationEditorView: View {
         onSave: @escaping (CGImage) -> Void,
         onSaveAs: @escaping (CGImage) -> Void,
         onCopy: @escaping (CGImage) -> Void,
-        onPin: @escaping (CGImage) -> Void,
         onDragStarted: @escaping () -> Void,
         onDragEnded: @escaping () -> Void,
         onCancel: @escaping () -> Void
@@ -53,7 +51,6 @@ struct AnnotationEditorView: View {
         self.onSave = onSave
         self.onSaveAs = onSaveAs
         self.onCopy = onCopy
-        self.onPin = onPin
         self.onDragStarted = onDragStarted
         self.onDragEnded = onDragEnded
         self.onCancel = onCancel
@@ -344,7 +341,6 @@ struct AnnotationEditorView: View {
             onRedo: { document.redo(); handleDocumentChanged() },
             onSave: { save() },
             onCopy: { copy() },
-            onPin: { pin() },
             dragThumbnail: dragFallbackImage,
             onPrepareDrag: prepareDragFile,
             onDragFileURL: dragFileURL,
@@ -764,15 +760,6 @@ struct AnnotationEditorView: View {
         DispatchQueue.main.async {
             if let rendered = renderedOutputImage() {
                 onCopy(rendered)
-            }
-        }
-    }
-
-    private func pin() {
-        commitEditingTrigger += 1
-        DispatchQueue.main.async {
-            if let rendered = renderedOutputImage() {
-                onPin(rendered)
             }
         }
     }

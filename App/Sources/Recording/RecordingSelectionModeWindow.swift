@@ -5,14 +5,12 @@ enum RecordingSelectionMode: CaseIterable, Equatable {
     case area
     case window
     case fullScreen
-    case lastArea
 
     init(action: CaptureOverlayShortcutAction) {
         switch action {
         case .selectArea: self = .area
         case .selectWindow: self = .window
         case .selectFullScreen: self = .fullScreen
-        case .reuseLastArea: self = .lastArea
         }
     }
 
@@ -21,7 +19,6 @@ enum RecordingSelectionMode: CaseIterable, Equatable {
         case .area: "Area"
         case .window: "Window"
         case .fullScreen: "Full Screen"
-        case .lastArea: "Last Area"
         }
     }
 
@@ -30,7 +27,6 @@ enum RecordingSelectionMode: CaseIterable, Equatable {
         case .area: "A"
         case .window: "W"
         case .fullScreen: "F"
-        case .lastArea: "R"
         }
     }
 
@@ -39,7 +35,6 @@ enum RecordingSelectionMode: CaseIterable, Equatable {
         case .area: "viewfinder"
         case .window: "macwindow"
         case .fullScreen: "rectangle.inset.filled"
-        case .lastArea: "arrow.counterclockwise"
         }
     }
 }
@@ -49,13 +44,11 @@ final class RecordingSelectionModeWindow: NSPanel {
     private let onSelect: (RecordingSelectionMode) -> Void
     private let onCancel: () -> Void
     private let onHover: (Bool) -> Void
-    private let canUseLastArea: Bool
     private var selectedMode: RecordingSelectionMode
 
     init(
         screen: NSScreen,
         selectedMode: RecordingSelectionMode,
-        canUseLastArea: Bool,
         onSelect: @escaping (RecordingSelectionMode) -> Void,
         onCancel: @escaping () -> Void,
         onHover: @escaping (Bool) -> Void = { _ in }
@@ -63,10 +56,9 @@ final class RecordingSelectionModeWindow: NSPanel {
         self.onSelect = onSelect
         self.onCancel = onCancel
         self.onHover = onHover
-        self.canUseLastArea = canUseLastArea
         self.selectedMode = selectedMode
 
-        let size = NSSize(width: 520, height: 68)
+        let size = NSSize(width: 400, height: 68)
         let visible = screen.visibleFrame
         let frame = NSRect(
             x: visible.midX - size.width / 2,
@@ -117,12 +109,7 @@ final class RecordingSelectionModeWindow: NSPanel {
             return
         }
         if let action = CaptureOverlayShortcutAction(event: event) {
-            let mode = RecordingSelectionMode(action: action)
-            guard mode != .lastArea || canUseLastArea else {
-                NSSound.beep()
-                return
-            }
-            selectMode(mode)
+            selectMode(RecordingSelectionMode(action: action))
             return
         }
         super.keyDown(with: event)
@@ -145,7 +132,6 @@ final class RecordingSelectionModeWindow: NSPanel {
     private func makeContentView() -> NSView {
         let view = NSHostingView(rootView: RecordingSelectionModeRail(
             selectedMode: selectedMode,
-            canUseLastArea: canUseLastArea,
             onSelect: { [weak self] mode in self?.selectMode(mode) }
         ))
         view.addTrackingArea(NSTrackingArea(
@@ -165,7 +151,6 @@ final class RecordingSelectionModeWindow: NSPanel {
 
 private struct RecordingSelectionModeRail: View {
     let selectedMode: RecordingSelectionMode
-    let canUseLastArea: Bool
     let onSelect: (RecordingSelectionMode) -> Void
 
     var body: some View {
@@ -198,8 +183,6 @@ private struct RecordingSelectionModeRail: View {
                     .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(RecordingModeButtonStyle())
-                .disabled(mode == .lastArea && !canUseLastArea)
-                .help(mode == .lastArea && !canUseLastArea ? "Record an area once to enable Last Area" : "")
             }
         }
         .padding(6)

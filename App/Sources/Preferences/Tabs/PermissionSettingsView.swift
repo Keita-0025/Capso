@@ -25,24 +25,17 @@ struct PermissionSettingsView: View {
                         isGranted: viewModel.screenRecordingGranted
                     )
                     permissionRow(
-                        kind: .accessibility,
-                        title: "Accessibility",
-                        subtitle: "Required for selected text translation",
-                        isGranted: viewModel.accessibilityGranted,
-                        showDivider: true
-                    )
-                    permissionRow(
                         kind: .inputMonitoring,
                         title: "Input Monitoring",
-                        subtitle: "Required to show key presses while recording",
+                        subtitle: "Required to dismiss previews when you paste (⌘V)",
                         isGranted: viewModel.inputMonitoringGranted,
                         showDivider: true
                     )
                     permissionRow(
-                        kind: .camera,
-                        title: "Camera",
-                        subtitle: "Required for camera overlay",
-                        isGranted: viewModel.cameraGranted,
+                        kind: .accessibility,
+                        title: "Accessibility",
+                        subtitle: "Alternative to Input Monitoring for ⌘V paste dismissal",
+                        isGranted: viewModel.accessibilityGranted,
                         showDivider: true
                     )
                     permissionRow(
@@ -98,7 +91,7 @@ struct PermissionSettingsView: View {
     private func actionTitle(for kind: PermissionKind, isGranted: Bool) -> LocalizedStringKey {
         if isGranted { return "Open" }
         switch kind {
-        case .camera, .microphone:
+        case .microphone:
             return "Request"
         case .screenRecording, .accessibility, .inputMonitoring:
             return "Open"
@@ -108,7 +101,7 @@ struct PermissionSettingsView: View {
     private func actionIcon(for kind: PermissionKind, isGranted: Bool) -> String {
         if isGranted { return "gearshape" }
         switch kind {
-        case .camera, .microphone:
+        case .microphone:
             return "hand.tap"
         case .screenRecording, .accessibility, .inputMonitoring:
             return "gearshape"

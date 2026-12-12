@@ -259,7 +259,6 @@ final class AnnotationCanvasInteractionTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window1.close() }
@@ -318,7 +317,6 @@ final class AnnotationCanvasInteractionTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in },
-            onPin: { _, _ in },
             onClose: {}
         )
         defer { window2.close() }
@@ -333,55 +331,6 @@ final class AnnotationCanvasInteractionTests: XCTestCase {
         click(canvas2, at: point3, windowNumber: window2.windowNumber)
         pumpRunLoop()
         XCTAssertTrue(canvas2.isEditingText, "Clicking directly in a new session should start text editing without re-selecting T")
-    }
-
-    func testInlineEditorKeepsTextToolActiveAcrossMultipleLabels() throws {
-        let previousTool = UserDefaults.standard.object(forKey: "annotationLastTool")
-        UserDefaults.standard.set(AnnotationTool.text.rawValue, forKey: "annotationLastTool")
-        defer { UserDefaults.standard.set(previousTool, forKey: "annotationLastTool") }
-
-        let screen = try XCTUnwrap(NSScreen.main)
-        let window = InlineAnnotationEditorWindow(
-            image: try makeImage(width: 400, height: 300),
-            screen: screen,
-            screenLocalRect: CGRect(x: 100, y: 100, width: 400, height: 300),
-            onSave: { _ in },
-            onCopy: { _ in },
-            onPin: { _, _ in },
-            onClose: {}
-        )
-        defer { window.close() }
-
-        window.show()
-        pumpRunLoop()
-        window.contentView?.layoutSubtreeIfNeeded()
-        let canvas = try XCTUnwrap(window.contentView?.firstSubview(of: AnnotationCanvasNSView.self))
-        XCTAssertEqual(canvas.currentTool, .text)
-
-        let point1 = canvas.convert(NSPoint(x: 60, y: 60), to: nil)
-        let point2 = canvas.convert(NSPoint(x: 240, y: 180), to: nil)
-
-        click(canvas, at: point1, windowNumber: window.windowNumber)
-        pumpRunLoop()
-        XCTAssertTrue(canvas.isEditingText)
-        let tv1 = try XCTUnwrap(canvas.firstSubview(of: NSTextView.self))
-        tv1.insertText("Inline 1", replacementRange: NSRange(location: 0, length: 0))
-
-        click(canvas, at: point2, windowNumber: window.windowNumber)
-        pumpRunLoop()
-        XCTAssertFalse(canvas.isEditingText)
-        XCTAssertEqual(canvas.currentTool, .text)
-
-        click(canvas, at: point2, windowNumber: window.windowNumber)
-        pumpRunLoop()
-        XCTAssertTrue(canvas.isEditingText)
-        let tv2 = try XCTUnwrap(canvas.firstSubview(of: NSTextView.self))
-        tv2.insertText("Inline 2", replacementRange: NSRange(location: 0, length: 0))
-
-        canvas.commitTextEditingIfNeeded()
-        pumpRunLoop()
-        XCTAssertEqual(canvas.currentTool, .text)
-        XCTAssertEqual(window.document.objects.compactMap { ($0 as? TextObject)?.text }, ["Inline 1", "Inline 2"])
     }
 
     // MARK: - Helpers

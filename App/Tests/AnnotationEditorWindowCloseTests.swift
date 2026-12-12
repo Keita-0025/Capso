@@ -28,20 +28,6 @@ final class AnnotationEditorWindowCloseTests: XCTestCase {
             screenshotFilenameTemplate: "Screenshot",
             onSave: { _ in true },
             onCopy: { _ in },
-            onPin: { _, _ in },
-            onClose: onClose
-        )
-    }
-
-    private func makeInlineWindow(onClose: @escaping () -> Void) throws -> InlineAnnotationEditorWindow {
-        let screen = try XCTUnwrap(NSScreen.main)
-        return InlineAnnotationEditorWindow(
-            image: try makeTestImage(),
-            screen: screen,
-            screenLocalRect: CGRect(x: 0, y: 0, width: 2, height: 2),
-            onSave: { _ in },
-            onCopy: { _ in },
-            onPin: { _, _ in },
             onClose: onClose
         )
     }
@@ -106,29 +92,6 @@ final class AnnotationEditorWindowCloseTests: XCTestCase {
         window.close()
 
         XCTAssertEqual(confirmCount, 0)
-        XCTAssertEqual(closeCount, 1)
-    }
-
-    func testInlineRequestCloseTrio() throws {
-        var closeCount = 0
-        let cleanWindow = try makeInlineWindow(onClose: { closeCount += 1 })
-        cleanWindow.confirmDiscard = { true }
-        cleanWindow.requestClose()
-        XCTAssertEqual(closeCount, 1)
-
-        closeCount = 0
-        let declinedWindow = try makeInlineWindow(onClose: { closeCount += 1 })
-        declinedWindow.document.addObject(ArrowObject(start: .zero, end: CGPoint(x: 10, y: 10)))
-        declinedWindow.confirmDiscard = { false }
-        declinedWindow.requestClose()
-        XCTAssertEqual(closeCount, 0)
-        XCTAssertEqual(declinedWindow.document.objects.count, 1)
-
-        closeCount = 0
-        let confirmedWindow = try makeInlineWindow(onClose: { closeCount += 1 })
-        confirmedWindow.document.addObject(ArrowObject(start: .zero, end: CGPoint(x: 10, y: 10)))
-        confirmedWindow.confirmDiscard = { true }
-        confirmedWindow.requestClose()
         XCTAssertEqual(closeCount, 1)
     }
 }
