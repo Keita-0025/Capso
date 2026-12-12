@@ -1,5 +1,6 @@
 import AppKit
 import CaptureKit
+import Metal
 import SharedKit
 import XCTest
 @testable import Capso
@@ -19,29 +20,26 @@ final class QuickAccessLightSmokeTests: XCTestCase {
         let quint = QuickAccessLightSmoke.Profile.forDismissedCount(5)
         let capped = QuickAccessLightSmoke.Profile.forDismissedCount(9)
 
-        // 1 card: delicate wisp without secondary outer aura or stack plume.
-        XCTAssertEqual(single.outerDuration, 0)
-        XCTAssertFalse(single.hasStackPlume)
+        // 2 cards: fuller reach, rise, density, and linger than 1 card.
+        XCTAssertGreaterThan(pair.reach, single.reach)
+        XCTAssertGreaterThan(pair.rise, single.rise)
+        XCTAssertGreaterThan(pair.density, single.density)
+        XCTAssertGreaterThan(pair.smokeDuration, single.smokeDuration)
+        XCTAssertGreaterThan(pair.fillWeight, single.fillWeight)
 
-        // 2 cards: fuller than 1 card with outer aura and shared stack veil.
-        XCTAssertGreaterThan(pair.innerExpandX, single.innerExpandX)
-        XCTAssertGreaterThan(pair.wispCountPerCard, single.wispCountPerCard)
-        XCTAssertGreaterThan(pair.wispDuration, single.wispDuration)
-        XCTAssertGreaterThan(pair.outerDuration, 0)
-        XCTAssertTrue(pair.hasStackPlume)
-
-        // 3+ cards: noticeably grander batch Light Smoke than 2 cards.
-        XCTAssertGreaterThan(triple.innerExpandX, pair.innerExpandX)
-        XCTAssertGreaterThan(triple.outerExpandX, pair.outerExpandX)
-        XCTAssertGreaterThan(triple.wispCountPerCard, pair.wispCountPerCard)
-        XCTAssertGreaterThan(triple.stackPlumeExpandX, pair.stackPlumeExpandX)
-        XCTAssertGreaterThan(triple.stackPlumeWispCount, pair.stackPlumeWispCount)
-        XCTAssertGreaterThan(triple.stackPlumeDuration, pair.stackPlumeDuration)
+        // 3+ cards: noticeably grander shisha smoke plume than 2 cards.
+        XCTAssertGreaterThan(triple.reach, pair.reach)
+        XCTAssertGreaterThan(triple.rise, pair.rise)
+        XCTAssertGreaterThan(triple.density, pair.density)
+        XCTAssertGreaterThan(triple.smokeDuration, pair.smokeDuration)
+        XCTAssertGreaterThan(triple.swirlBoost, pair.swirlBoost)
 
         // 5 cards scales slightly further than 3, then caps cleanly for larger counts.
-        XCTAssertGreaterThan(quint.innerExpandX, triple.innerExpandX)
-        XCTAssertEqual(capped.innerExpandX, quint.innerExpandX)
-        XCTAssertEqual(capped.stackPlumeWispCount, quint.stackPlumeWispCount)
+        XCTAssertGreaterThan(quint.reach, triple.reach)
+        XCTAssertGreaterThan(quint.smokeDuration, triple.smokeDuration)
+        XCTAssertEqual(capped.reach, quint.reach)
+        XCTAssertEqual(capped.rise, quint.rise)
+        XCTAssertEqual(capped.smokeDuration, quint.smokeDuration)
     }
 
     func testSingleCardCloseTriggersSubtleLightSmoke() throws {
@@ -68,11 +66,15 @@ final class QuickAccessLightSmokeTests: XCTestCase {
         )
         XCTAssertEqual(QuickAccessLightSmoke.lastTriggeredCardCountForTesting, 1)
         XCTAssertGreaterThanOrEqual(QuickAccessLightSmoke.activeWindowCountForTesting, 1)
+        if MTLCreateSystemDefaultDevice() != nil {
+            XCTAssertTrue(QuickAccessLightSmoke.isMetalActiveForTesting)
+        }
 
-        // Hiding trays before a capture must clear lingering Light Smoke immediately.
+        // Hiding trays before a capture must clear lingering smoke immediately.
         CaptureCardStack.shared.hideTrays()
         defer { CaptureCardStack.shared.unhideTrays() }
         XCTAssertEqual(QuickAccessLightSmoke.activeWindowCountForTesting, 0)
+        XCTAssertFalse(QuickAccessLightSmoke.isMetalActiveForTesting)
     }
 
     func testBatchDismissAllTriggersGrandCountScaledLightSmoke() throws {

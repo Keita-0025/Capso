@@ -773,8 +773,6 @@ final class CardTray {
         }
         setPhotos(newPhotos, origins: origins, duration: duration, timing: timing)
         if wasClosing {
-            line.removeAnimation(forKey: "closeBloom")
-            line.shadowRadius = currentRestBloom
             for bolt in bolts { bolt.removeAnimation(forKey: "close") }
             smokeLayer?.metalLayer.removeAnimation(forKey: "close")
             smokeLayer?.metalLayer.opacity = 1
@@ -1178,20 +1176,8 @@ final class CardTray {
             fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
             layer.add(fade, forKey: "close")
         }
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && settings.quickAccessDismissEffectEnabled {
-            let bloom = CABasicAnimation(keyPath: "shadowRadius")
-            bloom.fromValue = line.presentation()?.shadowRadius ?? line.shadowRadius
-            bloom.toValue = Self.restBloom + 14
-            bloom.duration = fadeDuration
-            bloom.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 0.9, 0.25, 1)
-            bloom.fillMode = .forwards
-            bloom.isRemovedOnCompletion = false
-            line.add(bloom, forKey: "closeBloom")
-        }
         DispatchQueue.main.asyncAfter(deadline: .now() + fadeDuration + 0.05) { [weak self] in
             guard let self, self.isClosing, self.closeID == id else { return }
-            self.line.removeAnimation(forKey: "closeBloom")
-            self.line.shadowRadius = self.currentRestBloom
             self.smokeLayer?.stop()
             self.window.orderOut(nil)
             self.rect = .zero
