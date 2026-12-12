@@ -433,20 +433,11 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         let currentFrame = frame
         var endFrame = currentFrame
         let screenFrame = targetScreen.frame
-        switch anchoredPosition {
-        case .bottomLeft:
-            let distance = min(120, currentFrame.width * 0.42)
-            let availableDistance = max(0, currentFrame.minX - screenFrame.minX - Self.dismissalEdgeInset)
-            endFrame.origin.x -= min(distance, availableDistance)
-        case .bottomRight:
-            let distance = min(120, currentFrame.width * 0.42)
-            let availableDistance = max(0, screenFrame.maxX - Self.dismissalEdgeInset - currentFrame.maxX)
-            endFrame.origin.x += min(distance, availableDistance)
-        case .centerScreen:
-            let distance = min(80, currentFrame.height * 0.42)
-            let availableDistance = max(0, currentFrame.minY - screenFrame.minY - Self.dismissalEdgeInset)
-            endFrame.origin.y -= min(distance, availableDistance)
-        }
+        // Drop cleanly straight downward so cards whip out vertically while
+        // the shisha smoke rises upward in counter-motion.
+        let distance = min(92, currentFrame.height * 0.52)
+        let availableDistance = max(0, currentFrame.minY - screenFrame.minY - Self.dismissalEdgeInset)
+        endFrame.origin.y -= min(distance, availableDistance)
         endFrame = Self.frameFitted(endFrame, within: screenFrame)
         guard isVisible, alphaValue > 0 else {
             finishCloseAnimation()
@@ -465,10 +456,11 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
                 timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
             } else if dismissEffectEnabled {
                 duration = profile.cardDuration
-                timing = CAMediaTimingFunction(controlPoints: 0.28, 0, 0.2, 1)
+                // Snappy downward whip so the card drops cleanly out of the rising smoke.
+                timing = CAMediaTimingFunction(controlPoints: 0.36, 0, 0.72, 1)
             } else {
-                duration = 0.26
-                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+                duration = 0.24
+                timing = CAMediaTimingFunction(controlPoints: 0.36, 0, 0.72, 1)
             }
             if !reduceMotion && dismissEffectEnabled && emitOwnSmoke {
                 let smokeFrame = self.stackFrame.isEmpty ? currentFrame : self.stackFrame
@@ -526,21 +518,10 @@ final class QuickAccessWindow: NSPanel, StackedCaptureCard {
         guard let layer = contentView?.layer else { return }
 
         let bounds = layer.bounds
-        let dx: CGFloat
-        let dy: CGFloat
-        switch position {
-        case .bottomLeft:
-            dx = -44
-            dy = 0
-        case .bottomRight:
-            dx = 44
-            dy = 0
-        case .centerScreen:
-            dx = 0
-            dy = -28
-        }
+        let dx: CGFloat = 0
+        let dy: CGFloat = -42
 
-        // Uniform centered shrink paired with a gentle glide toward the anchored edge.
+        // Crisp downward drop paired with a subtle shrink as the card vanishes into rising smoke.
         let scale: CGFloat = 0.92
         var transform = CGAffineTransform(translationX: bounds.midX + dx, y: bounds.midY + dy)
         transform = transform.scaledBy(x: scale, y: scale)

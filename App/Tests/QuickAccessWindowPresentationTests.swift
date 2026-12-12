@@ -295,7 +295,7 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         XCTAssertFalse(window.isVisible)
     }
 
-    func testCloseScalesTowardAnchoredEdgeWithoutLeavingTargetScreen() throws {
+    func testCloseDropsDownwardWithoutLeavingTargetScreen() throws {
         for position in QuickAccessPosition.allCases {
             let (window, suiteName) = try makeWindow(autoClose: false, position: position)
             defer {
@@ -317,23 +317,10 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
             XCTAssertLessThanOrEqual(window.frame.maxX, screenFrame.maxX)
             XCTAssertGreaterThanOrEqual(window.frame.minY, screenFrame.minY)
             XCTAssertLessThanOrEqual(window.frame.maxY, screenFrame.maxY)
-            switch position {
-            case .bottomLeft:
-                XCTAssertLessThan(window.frame.minX, startFrame.minX)
-                XCTAssertLessThan(window.frame.maxX, startFrame.maxX)
-                XCTAssertLessThan(contentLayer.transform.m11, 1)
-                XCTAssertEqual(window.frame.minY, startFrame.minY)
-            case .bottomRight:
-                XCTAssertGreaterThan(window.frame.minX, startFrame.minX)
-                XCTAssertGreaterThan(window.frame.maxX, startFrame.maxX)
-                XCTAssertLessThan(contentLayer.transform.m11, 1)
-                XCTAssertEqual(window.frame.minY, startFrame.minY)
-            case .centerScreen:
-                XCTAssertLessThan(window.frame.minY, startFrame.minY)
-                XCTAssertLessThan(window.frame.maxY, startFrame.maxY)
-                XCTAssertLessThan(contentLayer.transform.m22, 1)
-                XCTAssertEqual(window.frame.minX, startFrame.minX)
-            }
+            XCTAssertLessThan(window.frame.minY, startFrame.minY)
+            XCTAssertLessThan(window.frame.maxY, startFrame.maxY)
+            XCTAssertLessThan(contentLayer.transform.m22, 1)
+            XCTAssertEqual(window.frame.minX, startFrame.minX)
         }
     }
 

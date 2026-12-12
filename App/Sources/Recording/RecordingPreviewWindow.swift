@@ -318,10 +318,10 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
                 timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
             } else if dismissEffectEnabled {
                 duration = profile.cardDuration
-                timing = CAMediaTimingFunction(controlPoints: 0.28, 0, 0.2, 1)
+                timing = CAMediaTimingFunction(controlPoints: 0.36, 0, 0.72, 1)
             } else {
-                duration = 0.26
-                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+                duration = 0.24
+                timing = CAMediaTimingFunction(controlPoints: 0.36, 0, 0.72, 1)
             }
             if !reduceMotion && dismissEffectEnabled && emitOwnSmoke {
                 let smokeFrame = self.stackFrame.isEmpty ? currentFrame : self.stackFrame
@@ -362,20 +362,9 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         let currentFrame = frame
         var endFrame = currentFrame
         let screenFrame = stackScreen.frame
-        switch position {
-        case .bottomLeft:
-            let distance = min(120, currentFrame.width * 0.42)
-            let availableDistance = max(0, currentFrame.minX - screenFrame.minX - Self.dismissalEdgeInset)
-            endFrame.origin.x -= min(distance, availableDistance)
-        case .bottomRight:
-            let distance = min(120, currentFrame.width * 0.42)
-            let availableDistance = max(0, screenFrame.maxX - Self.dismissalEdgeInset - currentFrame.maxX)
-            endFrame.origin.x += min(distance, availableDistance)
-        case .centerScreen:
-            let distance = min(80, currentFrame.height * 0.42)
-            let availableDistance = max(0, currentFrame.minY - screenFrame.minY - Self.dismissalEdgeInset)
-            endFrame.origin.y -= min(distance, availableDistance)
-        }
+        let distance = min(92, currentFrame.height * 0.52)
+        let availableDistance = max(0, currentFrame.minY - screenFrame.minY - Self.dismissalEdgeInset)
+        endFrame.origin.y -= min(distance, availableDistance)
         let size = NSSize(
             width: min(endFrame.width, screenFrame.width),
             height: min(endFrame.height, screenFrame.height)
@@ -396,19 +385,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         guard let layer = contentView?.layer else { return }
 
         let bounds = layer.bounds
-        let dx: CGFloat
-        let dy: CGFloat
-        switch position {
-        case .bottomLeft:
-            dx = -44
-            dy = 0
-        case .bottomRight:
-            dx = 44
-            dy = 0
-        case .centerScreen:
-            dx = 0
-            dy = -28
-        }
+        let dx: CGFloat = 0
+        let dy: CGFloat = -42
 
         let scale: CGFloat = 0.92
         var transform = CGAffineTransform(translationX: bounds.midX + dx, y: bounds.midY + dy)
