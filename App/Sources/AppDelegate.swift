@@ -70,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recordingCoordinator!.desktopIconsCover = desktopIconsCover
         recordingCoordinator!.recoverInterruptedRecording()
         preferencesWindow = PreferencesWindow(settings: settings, permissionManager: permissionManager, updateManager: updateManager)
+        Self.bindHistoryAndPreferencesExclusivity(
+            historyCoordinator: historyCoordinator!,
+            preferencesWindow: preferencesWindow!
+        )
         dockPresenceController = DockPresenceController()
         if settings.diagnosticLoggingEnabled {
             DiagnosticLogger.append(
@@ -102,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let tabRaw = (notification.object as? PreferencesTab)?.rawValue
             MainActor.assumeIsolated {
                 let tab = tabRaw.flatMap(PreferencesTab.init(rawValue:)) ?? .screenshots
-                self?.preferencesWindow?.show(tab: tab)
+                self?.showPreferences(tab: tab)
             }
         }
         NotificationCenter.default.addObserver(
@@ -113,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let tabRaw = (notification.object as? PreferencesTab)?.rawValue
             MainActor.assumeIsolated {
                 let tab = tabRaw.flatMap(PreferencesTab.init(rawValue:)) ?? .general
-                self?.preferencesWindow?.show(tab: tab)
+                self?.showPreferences(tab: tab)
             }
         }
         Task {
@@ -388,8 +392,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showPreferences()
     }
 
-    func showPreferences() {
-        preferencesWindow?.show()
+    func showPreferences(tab: PreferencesTab? = nil) {
+        preferencesWindow?.show(tab: tab)
+    }
+
+    static func bindHistoryAndPreferencesExclusivity(
+        historyCoordinator: HistoryCoordinator,
+        preferencesWindow: PreferencesWindow
+    ) {
+        historyCoordinator.onWillShowWindow = { [weak preferencesWindow] in
+            preferencesWindow?.hide()
+        }
+        preferencesWindow.onWillShow = { [weak historyCoordinator] in
+            historyCoordinator?.hideWindow()
+        }
     }
 
     /// Rebuild the live `ShareCoordinator` from current `AppSettings` + Keychain.
