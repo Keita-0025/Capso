@@ -72,6 +72,8 @@ final class RecordingCoordinator {
     private var escLocalMonitor: Any?
     private var escEventTap: CFMachPort?
     private var escEventTapRunLoopSource: CFRunLoopSource?
+    private var recordingEscapeHotKey: EscapeHotKey?
+    private var escapeDiscardPolicy = RecordingEscapeDiscardPolicy()
     /// Auto-save exports keyed by temp capture URL (see `recordingAutoSave`).
     private var automaticSaveTasks: [URL: Task<URL?, Never>] = [:]
     private struct AutomaticClipboardCopyResult {
@@ -645,6 +647,8 @@ final class RecordingCoordinator {
                     try await self.recorder.startRecording(config: config, excludeWindowIDs: excludeIDs)
                     self.startCursorTelemetry()
                     self.showRecordingControls()
+                    // ESC throws away a recording that was started by mistake.
+                    self.registerRecordingEscape()
                 } catch {
                     print("Recording failed to start: \(error)")
                     self.borderWindow?.hide()
@@ -802,10 +806,32 @@ final class RecordingCoordinator {
         recorder.state == .recording || recorder.state == .paused
     }
 
+    /// Asked first when ESC is pressed during a recording. Returns true when
+    /// ESC was used for something else (cancelling a screenshot taken
+    /// mid-recording, closing its card), so the recording is kept.
+    @ObservationIgnored var escapeInterceptor: (() -> Bool)?
+
+    private func registerRecordingEscape() {
+        escapeDiscardPolicy.reset(recordingStartTime: ProcessInfo.processInfo.systemUptime)
+        if recordingEscapeHotKey == nil {
+            // ESC can be pressed by habit in another app, so the recording
+            // goes to the Trash rather than being deleted outright.
+            recordingEscapeHotKey = EscapeHotKey { [weak self] in
+                guard let self else { return }
+                if self.escapeInterceptor?() == true { return }
+                if self.escapeDiscardPolicy.handleEscape(at: ProcessInfo.processInfo.systemUptime) {
+                    self.discardRecording(keepInTrash: true)
+                }
+            }
+        }
+        recordingEscapeHotKey?.register()
+    }
+
     /// Stops the recording and throws it away: no preview, history or saved
     /// file. With `keepInTrash`, the clip is moved to the Trash instead of
     /// being deleted, so it can still be recovered.
     private func discardRecording(keepInTrash: Bool) {
+        recordingEscapeHotKey?.unregister()
         guard recorder.state == .recording || recorder.state == .paused else { return }
         Task {
             do {
@@ -1293,6 +1319,7 @@ final class RecordingCoordinator {
     }
 
     private func hideRecordingUI() {
+        recordingEscapeHotKey?.unregister()
         cursorTelemetry?.stop()
         cursorTelemetry = nil
         controlsWindow?.close()

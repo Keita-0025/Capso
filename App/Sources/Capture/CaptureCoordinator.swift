@@ -282,6 +282,24 @@ final class CaptureCoordinator {
         }
     }
 
+    /// ESC during a recording is caught globally to discard it. While a
+    /// screenshot is being taken, it cancels that screenshot instead, and
+    /// on a focused screenshot card it closes the card. Returns true when
+    /// ESC was used here.
+    func handleEscapeDuringRecording() -> Bool {
+        if isSelectionFlowStarting || !overlayWindows.isEmpty {
+            pendingSourceApplication = nil
+            dismissOverlay()
+            return true
+        }
+        if let card = NSApp.keyWindow as? QuickAccessWindow,
+           quickAccessWindows.contains(where: { $0 === card }) {
+            card.onClose?()
+            return true
+        }
+        return false
+    }
+
     private func showFreezeWindows(_ frozenScreens: [(NSScreen, CGImage)]) {
         for (screen, frozenImage) in frozenScreens {
             let freezeWin = NSWindow(
