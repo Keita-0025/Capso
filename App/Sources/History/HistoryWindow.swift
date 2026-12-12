@@ -124,15 +124,24 @@ final class HistoryWindow {
         ]
     }
 
-    func toggle() {
-        guard let window else {
-            show()
-            return
-        }
+    var isVisible: Bool {
+        window?.isVisible == true && window?.isMiniaturized == false
+    }
 
-        if window.isVisible, !window.isMiniaturized {
-            window.orderOut(nil)
-            NotificationCenter.default.post(name: Self.clearSelectionRequested, object: nil)
+    func hide() {
+        guard let window, window.isVisible || window.isMiniaturized else { return }
+        if QLPreviewPanel.sharedPreviewPanelExists(),
+           let panel = QLPreviewPanel.shared(),
+           panel.isVisible {
+            panel.orderOut(nil)
+        }
+        window.orderOut(nil)
+        NotificationCenter.default.post(name: Self.clearSelectionRequested, object: nil)
+    }
+
+    func toggle() {
+        if isVisible {
+            hide()
         } else {
             show()
         }
@@ -140,7 +149,7 @@ final class HistoryWindow {
 
 #if DEBUG
     var isVisibleForTesting: Bool {
-        window?.isVisible == true && window?.isMiniaturized == false
+        isVisible
     }
 #endif
 }

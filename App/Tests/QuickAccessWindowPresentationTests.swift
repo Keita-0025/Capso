@@ -902,4 +902,55 @@ final class HistoryWindowShortcutToggleTests: XCTestCase {
         coordinator.toggleWindow()
         XCTAssertTrue(coordinator.isWindowVisibleForTesting)
     }
+
+    func testHistoryAndPreferencesAreMutuallyExclusive() throws {
+        let suiteName = "HistoryPreferencesExclusivityTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        let settings = AppSettings(defaults: defaults)
+        let historyCoordinator = HistoryCoordinator(settings: settings)
+        let preferencesWindow = PreferencesWindow(
+            settings: settings,
+            permissionManager: PermissionManager()
+        )
+        AppDelegate.bindHistoryAndPreferencesExclusivity(
+            historyCoordinator: historyCoordinator,
+            preferencesWindow: preferencesWindow
+        )
+        defer {
+            historyCoordinator.hideWindow()
+            preferencesWindow.hide()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        // Open History via shortcut toggle -> only History is visible.
+        historyCoordinator.toggleWindow()
+        XCTAssertTrue(historyCoordinator.isWindowVisibleForTesting)
+        XCTAssertFalse(preferencesWindow.isVisibleForTesting)
+
+        // Open Preferences -> History is hidden so both never stack or resurface together.
+        preferencesWindow.show()
+        XCTAssertFalse(historyCoordinator.isWindowVisibleForTesting)
+        XCTAssertTrue(preferencesWindow.isVisibleForTesting)
+
+        // Reopen existing History via shortcut toggle -> Preferences is hidden.
+        historyCoordinator.toggleWindow()
+        XCTAssertTrue(historyCoordinator.isWindowVisibleForTesting)
+        XCTAssertFalse(preferencesWindow.isVisibleForTesting)
+
+        // Open Preferences to a specific tab -> History is hidden again.
+        preferencesWindow.show(tab: .shortcuts)
+        XCTAssertFalse(historyCoordinator.isWindowVisibleForTesting)
+        XCTAssertTrue(preferencesWindow.isVisibleForTesting)
+
+        // Open History via showWindow() (menu bar / automation URL) -> Preferences is hidden.
+        historyCoordinator.showWindow()
+        XCTAssertTrue(historyCoordinator.isWindowVisibleForTesting)
+        XCTAssertFalse(preferencesWindow.isVisibleForTesting)
+
+        // Toggling History off leaves both hidden.
+        historyCoordinator.toggleWindow()
+        XCTAssertFalse(historyCoordinator.isWindowVisibleForTesting)
+        XCTAssertFalse(preferencesWindow.isVisibleForTesting)
+    }
 }

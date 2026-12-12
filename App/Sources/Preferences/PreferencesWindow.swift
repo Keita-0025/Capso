@@ -9,6 +9,9 @@ final class PreferencesWindow {
     private let settings: AppSettings
     private let permissionManager: PermissionManager
     private let updateManager: UpdateManager?
+    /// Called just before presenting the settings window so mutually exclusive
+    /// windows (such as History) can be dismissed before activation.
+    var onWillShow: (() -> Void)?
 
     init(settings: AppSettings, permissionManager: PermissionManager, updateManager: UpdateManager? = nil) {
         self.settings = settings
@@ -17,7 +20,11 @@ final class PreferencesWindow {
     }
 
     func show(tab: PreferencesTab? = nil) {
+        onWillShow?()
         if let window {
+            if window.isMiniaturized {
+                window.deminiaturize(nil)
+            }
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             // Navigate to requested tab if window already exists.
@@ -61,6 +68,17 @@ final class PreferencesWindow {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    func hide() {
+        guard let window, window.isVisible || window.isMiniaturized else { return }
+        window.orderOut(nil)
+    }
+
+#if DEBUG
+    var isVisibleForTesting: Bool {
+        window?.isVisible == true && window?.isMiniaturized == false
+    }
+#endif
 
     /// Native Liquid Glass behind the whole window on macOS 26, matching HistoryWindow,
     /// with a behind-window material fallback on earlier macOS versions.

@@ -45,6 +45,9 @@ final class HistoryCoordinator {
     /// Opens a recording from history in the video editor, then calls the
     /// second argument once that editor's window closes.
     var onEditRecording: ((HistoryRecordingSource, @escaping @MainActor () -> Void) -> Void)?
+    /// Called just before presenting the history window so mutually exclusive
+    /// windows (such as Settings) can be dismissed before activation.
+    var onWillShowWindow: (() -> Void)?
 
     private var historyWindow: HistoryWindow?
     private var annotationWindow: AnnotationEditorWindow?
@@ -75,6 +78,7 @@ final class HistoryCoordinator {
     // MARK: - Window
 
     func showWindow() {
+        onWillShowWindow?()
         if let historyWindow {
             historyWindow.show()
             return
@@ -84,12 +88,16 @@ final class HistoryCoordinator {
         window.show()
     }
 
+    func hideWindow() {
+        historyWindow?.hide()
+    }
+
     func toggleWindow() {
-        if let historyWindow {
-            historyWindow.toggle()
-            return
+        if historyWindow?.isVisible == true {
+            historyWindow?.hide()
+        } else {
+            showWindow()
         }
-        showWindow()
     }
 
 #if DEBUG
