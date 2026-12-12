@@ -599,6 +599,26 @@ public final class AppSettings: @unchecked Sendable {
         set { defaults.set(newValue, forKey: "quickAccessAutoCloseInterval") }
     }
 
+    /// Show the ambient rising smoke veil around the Quick Access tray frame. Default `true`.
+    public var quickAccessTraySmokeEnabled: Bool {
+        get { defaults.object(forKey: "quickAccessTraySmokeEnabled") as? Bool ?? true }
+        set {
+            guard quickAccessTraySmokeEnabled != newValue else { return }
+            defaults.set(newValue, forKey: "quickAccessTraySmokeEnabled")
+            NotificationCenter.default.post(name: .quickAccessEffectsChanged, object: self)
+        }
+    }
+
+    /// Show the luminous Light Smoke burst when Quick Access previews disappear. Default `true`.
+    public var quickAccessDismissEffectEnabled: Bool {
+        get { defaults.object(forKey: "quickAccessDismissEffectEnabled") as? Bool ?? true }
+        set {
+            guard quickAccessDismissEffectEnabled != newValue else { return }
+            defaults.set(newValue, forKey: "quickAccessDismissEffectEnabled")
+            NotificationCenter.default.post(name: .quickAccessEffectsChanged, object: self)
+        }
+    }
+
     // MARK: Recording
     public var showCursor: Bool {
         get { defaults.object(forKey: "showCursor") as? Bool ?? true }
@@ -1402,4 +1422,7 @@ public extension Notification.Name {
     /// Posted when `screenshotGlowTheme` or `recordingGlowTheme` changes so
     /// live overlays, trays, and borders can update immediately.
     static let captureGlowThemeChanged = Notification.Name("captureGlowThemeChanged")
+    /// Posted when Quick Access visual effect toggles (`quickAccessTraySmokeEnabled`,
+    /// `quickAccessDismissEffectEnabled`) change so live trays can update immediately.
+    static let quickAccessEffectsChanged = Notification.Name("quickAccessEffectsChanged")
 }

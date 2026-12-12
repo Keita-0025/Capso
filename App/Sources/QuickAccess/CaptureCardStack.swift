@@ -1,5 +1,6 @@
 // App/Sources/QuickAccess/CaptureCardStack.swift
 import AppKit
+import SharedKit
 
 @MainActor
 struct CaptureCardClipboardItem {
@@ -43,9 +44,19 @@ protocol StackedCaptureCard: NSWindow {
     func setTrayHovered(_ hovering: Bool)
     /// Sets a one-shot stagger delay consumed by the next `close()` animation.
     func setNextCloseDelay(_ delay: TimeInterval)
+    /// Configures batch dismissal metadata (how many cards are vanishing together
+    /// and whether this card should emit its own Light Smoke burst).
+    func setNextDismissalBatch(count: Int, emitOwnSmoke: Bool)
+    /// Settings governing Quick Access visual effects for this card.
+    var quickAccessSettings: AppSettings { get }
     /// Dismisses the card from the floating stack while keeping the capture in History.
     func dismissFromStack(after delay: TimeInterval)
     func evictFromStack()
+}
+
+extension StackedCaptureCard {
+    func setNextDismissalBatch(count: Int, emitOwnSmoke: Bool) {}
+    var quickAccessSettings: AppSettings { AppSettings() }
 }
 
 /// One pile for screenshot and recording cards alike: the newest sits on
@@ -416,20 +427,45 @@ final class CaptureCardStack {
         let step: TimeInterval = reduceMotion ? 0 : Self.cascadeDismissStep
         let cascadeSpan = step * Double(max(0, targets.count - 1))
 
+        // Emit one count-scaled Light Smoke overlay per screen so 1 / 2 / 3+ card
+        // dismissals share a unified plume and never double-spawn per-card smoke.
+        let orderedTargets = Array(targets.reversed().enumerated())
+        let effectSettings = targets.last?.quickAccessSettings ?? AppSettings()
+        let dismissEffectEnabled = effectSettings.quickAccessDismissEffectEnabled
+        var smokeBurstsByScreen: [CGDirectDisplayID: [QuickAccessLightSmoke.CardBurst]] = [:]
+        if dismissEffectEnabled {
+            for (offset, card) in orderedTargets {
+                guard card.isVisible, card.alphaValue > 0 else { continue }
+                let frame = card.stackFrame.isEmpty ? card.frame : card.stackFrame
+                let photo = Self.photoRect(of: frame)
+                let delay = TimeInterval(offset) * step
+                smokeBurstsByScreen[card.stackScreen.displayID, default: []].append(
+                    QuickAccessLightSmoke.CardBurst(rect: photo, delay: delay)
+                )
+            }
+            if !reduceMotion {
+                for bursts in smokeBurstsByScreen.values where !bursts.isEmpty {
+                    QuickAccessLightSmoke.show(cards: bursts, dismissedCount: bursts.count, settings: effectSettings)
+                }
+            }
+        }
+
         dismissingConfirmedCards.formUnion(targetIDs)
         isBatchRemoving = true
         defer {
             isBatchRemoving = false
             dismissingConfirmedCards.subtract(targetIDs)
             restack()
-            let trayDuration = 0.26 + cascadeSpan
+            let trayDuration = (dismissEffectEnabled ? 0.22 : 0.26) + cascadeSpan
             for screen in affectedScreens {
                 updateTray(on: screen, duration: trayDuration, timing: CAMediaTimingFunction(name: .easeOut))
             }
         }
 
-        // Top card glides out first, cascading smoothly down the stack.
-        for (offset, card) in targets.reversed().enumerated() {
+        // Top card vanishes first, cascading smoothly down the stack.
+        for (offset, card) in orderedTargets {
+            let screenCount = max(1, smokeBurstsByScreen[card.stackScreen.displayID]?.count ?? 1)
+            card.setNextDismissalBatch(count: screenCount, emitOwnSmoke: false)
             close(card, TimeInterval(offset) * step)
         }
     }
@@ -765,6 +801,7 @@ final class CaptureCardStack {
     /// call with `unhideTrays()`.
     func hideTrays() {
         trayHideCount += 1
+        QuickAccessLightSmoke.dismissAll()
         for tray in trays.values { tray.hide() }
     }
 
@@ -783,13 +820,14 @@ final class CaptureCardStack {
         timing: CAMediaTimingFunction
     ) {
         let id = screen.displayID
-        let photos = cards
-            .filter { $0.stackScreen.displayID == id }
+        let screenCards = cards.filter { $0.stackScreen.displayID == id }
+        let photos = screenCards
             .map { (id: ObjectIdentifier($0), rect: Self.photoRect(of: $0.stackFrame.isEmpty ? $0.frame : $0.stackFrame)) }
         guard let first = photos.first?.rect else {
             trays[id]?.close(duration: duration) { [weak self] in self?.trays[id] = nil }
             return
         }
+        let cardSettings = screenCards.last?.quickAccessSettings ?? AppSettings()
         let union = photos.dropFirst().reduce(first) { $0.union($1.rect) }
         // After a resolution or display change the old tray's window and
         // coordinates no longer fit the screen: start a new one.
@@ -797,9 +835,15 @@ final class CaptureCardStack {
             old.discard()
             trays[id] = nil
         }
-        let tray = trays[id] ?? CardTray(screen: screen)
-        if trays[id] == nil, trayHideCount > 0 { tray.hide() }
-        trays[id] = tray
+        let tray: CardTray
+        if let existing = trays[id] {
+            tray = existing
+            tray.updateSettings(cardSettings)
+        } else {
+            tray = CardTray(screen: screen, settings: cardSettings)
+            if trayHideCount > 0 { tray.hide() }
+            trays[id] = tray
+        }
         tray.setLocked(isLocked)
         tray.set(union, photos: photos, origins: origins, duration: duration, timing: timing)
     }

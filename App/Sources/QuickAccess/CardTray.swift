@@ -1,6 +1,7 @@
 // App/Sources/QuickAccess/CardTray.swift
 import AppKit
 import QuartzCore
+import SharedKit
 import SwiftUI
 
 /// A frame of soft white light around the pile of capture cards on one
@@ -70,7 +71,9 @@ final class CardTray {
     private let bolts = [CAShapeLayer(), CAShapeLayer()]
     private var crackleTimer: Timer?
     private var lockedAt: CFTimeInterval = 0
+    private var settings: AppSettings
     nonisolated(unsafe) private var themeObserver: Any?
+    nonisolated(unsafe) private var effectsObserver: Any?
 
     private static let restOpacity: Float = 0.85
     private static let restWidth: CGFloat = 2
@@ -90,7 +93,8 @@ final class CardTray {
     /// How far behind its photo a chasing edge runs.
     private static let chaseLag: CFTimeInterval = 0.12
 
-    init(screen: NSScreen) {
+    init(screen: NSScreen, settings: AppSettings = AppSettings()) {
+        self.settings = settings
         screenOrigin = screen.frame.origin
         screenFrame = screen.frame
         window = NSPanel(
@@ -202,11 +206,43 @@ final class CardTray {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.applyCurrentTheme() }
         }
+        effectsObserver = NotificationCenter.default.addObserver(
+            forName: .quickAccessEffectsChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyEffectsSetting() }
+        }
     }
 
     deinit {
         if let observer = themeObserver {
             NotificationCenter.default.removeObserver(observer)
+        }
+        if let observer = effectsObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    func updateSettings(_ settings: AppSettings) {
+        self.settings = settings
+        applyEffectsSetting()
+    }
+
+    func applyEffectsSetting() {
+        if !settings.quickAccessDismissEffectEnabled {
+            QuickAccessLightSmoke.dismissAll()
+        }
+        guard let smokeLayer else { return }
+        if settings.quickAccessTraySmokeEnabled {
+            if !rect.isEmpty && !isClosing && !isHidden && !isDraggingPile {
+                smokeLayer.metalLayer.opacity = 1
+                smokeLayer.setHovering(isHovering)
+                smokeLayer.setLocked(isLocked)
+                smokeLayer.start()
+            }
+        } else {
+            smokeLayer.stop()
         }
     }
 
@@ -602,7 +638,11 @@ final class CardTray {
             if !isClosing && !isHidden && !rect.isEmpty {
                 window.alphaValue = 0
                 showWindows()
-                smokeLayer?.start()
+                if settings.quickAccessTraySmokeEnabled {
+                    smokeLayer?.start()
+                } else {
+                    smokeLayer?.stop()
+                }
                 if isLocked { startCrackle(strike: false) }
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = 0.2
@@ -733,6 +773,8 @@ final class CardTray {
         }
         setPhotos(newPhotos, origins: origins, duration: duration, timing: timing)
         if wasClosing {
+            line.removeAnimation(forKey: "closeBloom")
+            line.shadowRadius = currentRestBloom
             for bolt in bolts { bolt.removeAnimation(forKey: "close") }
             smokeLayer?.metalLayer.removeAnimation(forKey: "close")
             smokeLayer?.metalLayer.opacity = 1
@@ -745,7 +787,11 @@ final class CardTray {
         if isHovering { updateBadge() }
         if !isHidden, !isDraggingPile {
             showWindows()
-            smokeLayer?.start()
+            if settings.quickAccessTraySmokeEnabled {
+                smokeLayer?.start()
+            } else {
+                smokeLayer?.stop()
+            }
         }
     }
 
@@ -956,7 +1002,9 @@ final class CardTray {
 
         // As the streaks meet, the whole frame flares and settles back.
         let flareBegin = begin + run * 0.85
-        smokeLayer?.triggerLandingPuff(after: delay + run * 0.85)
+        if settings.quickAccessTraySmokeEnabled {
+            smokeLayer?.triggerLandingPuff(after: delay + run * 0.85)
+        }
         let keyTimes: [NSNumber] = [0, 0.08, 1]
         let brighten = CAKeyframeAnimation(keyPath: "opacity")
         brighten.values = [Self.restOpacity, 1, Self.restOpacity]
@@ -1093,7 +1141,11 @@ final class CardTray {
         isHidden = false
         guard !rect.isEmpty, !isClosing, !isDraggingPile else { return }
         showWindows()
-        smokeLayer?.start()
+        if settings.quickAccessTraySmokeEnabled {
+            smokeLayer?.start()
+        } else {
+            smokeLayer?.stop()
+        }
         if isLocked { startCrackle(strike: false) }
     }
 
@@ -1126,8 +1178,20 @@ final class CardTray {
             fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
             layer.add(fade, forKey: "close")
         }
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && settings.quickAccessDismissEffectEnabled {
+            let bloom = CABasicAnimation(keyPath: "shadowRadius")
+            bloom.fromValue = line.presentation()?.shadowRadius ?? line.shadowRadius
+            bloom.toValue = Self.restBloom + 14
+            bloom.duration = fadeDuration
+            bloom.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 0.9, 0.25, 1)
+            bloom.fillMode = .forwards
+            bloom.isRemovedOnCompletion = false
+            line.add(bloom, forKey: "closeBloom")
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + fadeDuration + 0.05) { [weak self] in
             guard let self, self.isClosing, self.closeID == id else { return }
+            self.line.removeAnimation(forKey: "closeBloom")
+            self.line.shadowRadius = self.currentRestBloom
             self.smokeLayer?.stop()
             self.window.orderOut(nil)
             self.rect = .zero

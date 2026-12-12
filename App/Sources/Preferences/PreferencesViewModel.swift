@@ -645,6 +645,28 @@ final class PreferencesViewModel {
             }
         }
     }
+    var quickAccessTraySmokeEnabled: Bool {
+        get {
+            access(keyPath: \.quickAccessTraySmokeEnabled)
+            return settings.quickAccessTraySmokeEnabled
+        }
+        set {
+            withMutation(keyPath: \.quickAccessTraySmokeEnabled) {
+                settings.quickAccessTraySmokeEnabled = newValue
+            }
+        }
+    }
+    var quickAccessDismissEffectEnabled: Bool {
+        get {
+            access(keyPath: \.quickAccessDismissEffectEnabled)
+            return settings.quickAccessDismissEffectEnabled
+        }
+        set {
+            withMutation(keyPath: \.quickAccessDismissEffectEnabled) {
+                settings.quickAccessDismissEffectEnabled = newValue
+            }
+        }
+    }
 
     // MARK: Export
     var exportQuality: ExportQuality {

@@ -12,11 +12,17 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     var clipboardItem: CaptureCardClipboardItem?
     private let captureFileURLProvider: () -> URL?
     var captureFileURL: URL? { captureFileURLProvider() ?? (try? clipboardItem?.fileURL()) }
+    var quickAccessSettings: AppSettings { settings }
 
     private static let dismissalEdgeInset: CGFloat = 8
 
     func setNextCloseDelay(_ delay: TimeInterval) {
         nextCloseDelay = max(0, delay)
+    }
+
+    func setNextDismissalBatch(count: Int, emitOwnSmoke: Bool) {
+        nextDismissalBatchCount = max(1, count)
+        nextDismissalEmitsOwnSmoke = emitOwnSmoke
     }
 
     func dismissFromStack(after delay: TimeInterval) {
@@ -40,6 +46,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     private var autoDismissTimer: Timer?
     private var closeAnimationID = UUID()
     private var nextCloseDelay: TimeInterval = 0
+    private var nextDismissalBatchCount = 1
+    private var nextDismissalEmitsOwnSmoke = true
     private var isClosing = false
     private var isTrayHovered = false
     private var alphaBeforePileDrag: CGFloat?
@@ -274,6 +282,10 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     override func close() {
         let delay = nextCloseDelay
         nextCloseDelay = 0
+        let batchCount = nextDismissalBatchCount
+        nextDismissalBatchCount = 1
+        let emitOwnSmoke = nextDismissalEmitsOwnSmoke
+        nextDismissalEmitsOwnSmoke = true
         guard !isClosing else { return }
         isClosing = true
         isTrayHovered = false
@@ -291,13 +303,34 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
             return
         }
 
+        let currentFrame = frame
         let position = settings.quickAccessPosition
         let endFrame = dismissalEndFrame(for: position)
         let runCloseAnimation: @MainActor () -> Void = { [weak self] in
             guard let self, self.closeAnimationID == animationID else { return }
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            let duration: TimeInterval = reduceMotion ? 0.18 : 0.26
-            let timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            let dismissEffectEnabled = self.settings.quickAccessDismissEffectEnabled
+            let profile = QuickAccessLightSmoke.Profile.forDismissedCount(batchCount)
+            let duration: TimeInterval
+            let timing: CAMediaTimingFunction
+            if reduceMotion {
+                duration = 0.18
+                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            } else if dismissEffectEnabled {
+                duration = profile.cardDuration
+                timing = CAMediaTimingFunction(controlPoints: 0.28, 0, 0.2, 1)
+            } else {
+                duration = 0.26
+                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
+            }
+            if !reduceMotion && dismissEffectEnabled && emitOwnSmoke {
+                let smokeFrame = self.stackFrame.isEmpty ? currentFrame : self.stackFrame
+                QuickAccessLightSmoke.show(
+                    cards: [.init(rect: CaptureCardStack.photoRect(of: smokeFrame), delay: 0)],
+                    dismissedCount: batchCount,
+                    settings: self.settings
+                )
+            }
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = duration
                 ctx.timingFunction = timing

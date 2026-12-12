@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Rising Smoke Effect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "煙が上がるエフェクト"
+          }
+        }
+      }
+    },
+    "Show drifting smoke around the floating preview frame" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フローティングプレビュー枠のまわりに漂う煙を表示する"
+          }
+        }
+      }
+    },
+    "Dismissal Effect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消えていくエフェクト"
+          }
+        }
+      }
+    },
+    "Show light smoke when previews disappear" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレビューが消えるときに光の煙エフェクトを表示する"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "localizations" : {
         "ja" : {
