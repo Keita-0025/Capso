@@ -61,6 +61,9 @@ final class CardTray {
     private(set) var isLocked = false
     private(set) var isHovering = false
     var isLightningActiveForTesting: Bool { crackleTimer != nil }
+    var isSmokeActiveForTesting: Bool { smokeLayer?.isActiveForTesting ?? false }
+    /// Real-time Metal shisha-smoke veil drawn strictly behind the glowing frame.
+    private var smokeLayer: CardTraySmokeLayer?
     /// The lightning on the frame's line while locked: two jagged white
     /// strands redrawn on a timer, wild for a moment as the lock takes hold,
     /// then a quiet fizz along the white frame.
@@ -75,7 +78,7 @@ final class CardTray {
     private static let hoverOpacity: Float = 1.0
     private static let hoverWidth: CGFloat = 3.2
     private static let hoverBloom: CGFloat = 16
-    private static var cornerRadius: CGFloat { CaptureCardStack.photoCornerRadius + padding }
+    static var cornerRadius: CGFloat { CaptureCardStack.photoCornerRadius + padding }
     private static let photoOpacity: Float = 0.6
     private static let photoWidth: CGFloat = 1.2
     private static let photoHoverOpacity: Float = 1.0
@@ -182,6 +185,15 @@ final class CardTray {
             root.addSublayer(bolt)
         }
 
+        if let smoke = CardTraySmokeLayer(screen: screen, frameProvider: { [weak self] in
+            guard let self else { return nil }
+            return (self.line.presentation()?.path ?? self.line.path)?.boundingBoxOfPath
+        }) {
+            smoke.metalLayer.isHidden = true
+            root.insertSublayer(smoke.metalLayer, at: 0)
+            self.smokeLayer = smoke
+        }
+
         applyCurrentTheme()
         themeObserver = NotificationCenter.default.addObserver(
             forName: .captureGlowThemeChanged,
@@ -227,6 +239,7 @@ final class CardTray {
             edge.line.strokeColor = strokeColor
             edge.line.shadowColor = glowColor
         }
+        smokeLayer?.updatePalette(palette)
         CATransaction.commit()
     }
 
@@ -270,6 +283,7 @@ final class CardTray {
     func setLocked(_ locked: Bool) {
         guard locked != isLocked else { return }
         isLocked = locked
+        smokeLayer?.setLocked(locked)
         if locked {
             if !isClosing && !isHidden && !isDraggingPile {
                 startCrackle(strike: true)
@@ -409,6 +423,7 @@ final class CardTray {
         let effective = hovering && !isClosing && !isHidden && !isDraggingPile && !rect.isEmpty
         guard effective != isHovering else { return }
         isHovering = effective
+        smokeLayer?.setHovering(effective)
         animateHoverAppearance(hovered: effective)
         updateBadge()
     }
@@ -567,9 +582,11 @@ final class CardTray {
             setHovering(false)
             hideBadge()
             stopCrackle()
+            smokeLayer?.pause(hideLayer: false)
             animateCollapseForDrag(targetRect: targetRect)
         } else {
             clearDragCollapseAnimations()
+            smokeLayer?.metalLayer.opacity = 1
             for layer in [shade, line] {
                 if !rect.isEmpty {
                     layer.path = path(for: rect)
@@ -585,6 +602,7 @@ final class CardTray {
             if !isClosing && !isHidden && !rect.isEmpty {
                 window.alphaValue = 0
                 showWindows()
+                smokeLayer?.start()
                 if isLocked { startCrackle(strike: false) }
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = 0.2
@@ -625,6 +643,7 @@ final class CardTray {
         pulse.isRemovedOnCompletion = false
         line.add(pulse, forKey: "dragCollapseFade")
         shade.add(pulse, forKey: "dragCollapseFade")
+        smokeLayer?.metalLayer.add(pulse, forKey: "dragCollapseFade")
         for edge in photoEdges.values {
             for layer in [edge.shade, edge.line] {
                 layer.add(pulse, forKey: "dragCollapseFade")
@@ -638,6 +657,7 @@ final class CardTray {
     }
 
     private func clearDragCollapseAnimations() {
+        smokeLayer?.metalLayer.removeAnimation(forKey: "dragCollapseFade")
         for layer in [shade, line] {
             layer.removeAnimation(forKey: "dragCollapse")
             layer.removeAnimation(forKey: "dragCollapseFade")
@@ -714,6 +734,8 @@ final class CardTray {
         setPhotos(newPhotos, origins: origins, duration: duration, timing: timing)
         if wasClosing {
             for bolt in bolts { bolt.removeAnimation(forKey: "close") }
+            smokeLayer?.metalLayer.removeAnimation(forKey: "close")
+            smokeLayer?.metalLayer.opacity = 1
         }
         if isLocked, !isHidden, !isDraggingPile, crackleTimer == nil {
             startCrackle(strike: false)
@@ -721,7 +743,10 @@ final class CardTray {
         grip.setFrame(rect.insetBy(dx: -Self.gripReach, dy: -Self.gripReach), display: false)
         if let view = grip.contentView { grip.invalidateCursorRects(for: view) }
         if isHovering { updateBadge() }
-        if !isHidden, !isDraggingPile { showWindows() }
+        if !isHidden, !isDraggingPile {
+            showWindows()
+            smokeLayer?.start()
+        }
     }
 
     /// Moves each photo's edge to its new place. A photo that stays moves
@@ -931,6 +956,7 @@ final class CardTray {
 
         // As the streaks meet, the whole frame flares and settles back.
         let flareBegin = begin + run * 0.85
+        smokeLayer?.triggerLandingPuff(after: delay + run * 0.85)
         let keyTimes: [NSNumber] = [0, 0.08, 1]
         let brighten = CAKeyframeAnimation(keyPath: "opacity")
         brighten.values = [Self.restOpacity, 1, Self.restOpacity]
@@ -1037,6 +1063,7 @@ final class CardTray {
         setHovering(false)
         hideBadge()
         stopCrackle()
+        smokeLayer?.stop()
         clearDragCollapseAnimations()
         dropStreaks()
         dropAllAfterimages()
@@ -1057,6 +1084,7 @@ final class CardTray {
         setHovering(false)
         hideBadge()
         stopCrackle()
+        smokeLayer?.pause(hideLayer: true)
         window.orderOut(nil)
         grip.orderOut(nil)
     }
@@ -1065,6 +1093,7 @@ final class CardTray {
         isHidden = false
         guard !rect.isEmpty, !isClosing, !isDraggingPile else { return }
         showWindows()
+        smokeLayer?.start()
         if isLocked { startCrackle(strike: false) }
     }
 
@@ -1089,12 +1118,17 @@ final class CardTray {
         fade.timingFunction = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
         fade.fillMode = .forwards
         fade.isRemovedOnCompletion = false
-        for layer in [backdrop, shade, line] + photoLayers + bolts {
+        var closingLayers: [CALayer] = [backdrop, shade, line] + photoLayers + bolts
+        if let smoke = smokeLayer?.metalLayer {
+            closingLayers.append(smoke)
+        }
+        for layer in closingLayers {
             fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
             layer.add(fade, forKey: "close")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + fadeDuration + 0.05) { [weak self] in
             guard let self, self.isClosing, self.closeID == id else { return }
+            self.smokeLayer?.stop()
             self.window.orderOut(nil)
             self.rect = .zero
             self.photos = []
