@@ -54,13 +54,78 @@ enum RecordingRainbow {
     static let lapDuration: TimeInterval = 4
 }
 
+struct GlowTimeline<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
+    @ViewBuilder let content: (Date) -> Content
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion || !visible)) { frame in
+            content(frame.date)
+        }
+        .background(WindowVisibility(visible: $visible))
+    }
+}
+
+private struct WindowVisibility: NSViewRepresentable {
+    @Binding var visible: Bool
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+
+    func updateNSView(_ view: Probe, context: Context) {
+        view.visibility = $visible
+    }
+
+    final class Probe: NSView {
+        var visibility: Binding<Bool>?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            for event in [NSWindow.didChangeOcclusionStateNotification,
+                          NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+                center.removeObserver(self, name: event, object: nil)
+                if let window {
+                    center.addObserver(self, selector: #selector(windowChanged), name: event, object: window)
+                }
+            }
+            refresh()
+        }
+
+        override func viewDidHide() {
+            super.viewDidHide()
+            refresh()
+        }
+
+        override func viewDidUnhide() {
+            super.viewDidUnhide()
+            refresh()
+        }
+
+        @objc private func windowChanged(_ notification: Notification) { refresh() }
+
+        private func refresh() {
+            // AppKit may attach the view during a SwiftUI update. Read the latest window after that pass.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let visibility else { return }
+                let shown = !isHiddenOrHasHiddenAncestor && window?.isVisible == true
+                    && window?.isMiniaturized == false && window?.occlusionState.contains(.visible) == true
+                if visibility.wrappedValue != shown {
+                    visibility.wrappedValue = shown
+                }
+            }
+        }
+    }
+}
+
 /// A themed glowing edge that keeps circling `shape`, like the recording border.
 struct RainbowRing<S: InsettableShape>: View {
     let shape: S
     var lineWidth: CGFloat = 1.5
     var theme: CaptureGlowTheme? = nil
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var storedTheme: CaptureGlowTheme = AppSettings().recordingGlowTheme
 
     private var activePalette: CaptureGlowPalette {
@@ -69,8 +134,8 @@ struct RainbowRing<S: InsettableShape>: View {
 
     var body: some View {
         let palette = activePalette
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let progress = context.date.timeIntervalSinceReferenceDate
+        GlowTimeline { date in
+            let progress = date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: RecordingRainbow.lapDuration) / RecordingRainbow.lapDuration
             let gradient = AngularGradient(
                 colors: palette.ringColors,
@@ -109,7 +174,6 @@ struct LightRing<S: InsettableShape>: View {
     /// Seconds for one lap.
     static var lapDuration: TimeInterval { 2.4 }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var storedTheme: CaptureGlowTheme = AppSettings().screenshotGlowTheme
 
     private var activePalette: CaptureGlowPalette {
@@ -118,8 +182,8 @@ struct LightRing<S: InsettableShape>: View {
 
     var body: some View {
         let palette = activePalette
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let progress = context.date.timeIntervalSinceReferenceDate
+        GlowTimeline { date in
+            let progress = date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: Self.lapDuration) / Self.lapDuration
             let streakColor = palette.isDarkCore ? palette.glowColor : palette.coreColor
             let streak: AngularGradient = if palette.isRainbow {
