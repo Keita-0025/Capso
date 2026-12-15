@@ -520,9 +520,11 @@ public final class AppSettings: @unchecked Sendable {
     public var screenshotFilenameTemplate: String {
         get {
             let raw = defaults.string(forKey: "screenshotFilenameTemplate") ?? FileNaming.defaultScreenshotTemplate
-            return raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? FileNaming.defaultScreenshotTemplate
-                : raw
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty || trimmed == FileNaming.legacyScreenshotTemplate {
+                return FileNaming.defaultScreenshotTemplate
+            }
+            return trimmed
         }
         set { defaults.set(newValue, forKey: "screenshotFilenameTemplate") }
     }

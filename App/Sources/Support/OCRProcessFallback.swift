@@ -88,7 +88,7 @@ enum OCRProcessFallback {
                 try data.write(to: outputURL, options: .atomic)
                 exitCode.value = 0
             } catch {
-                fputs("Capso OCR helper failed: \(error.localizedDescription)\n", stderr)
+                fputs("Pasha OCR helper failed: \(error.localizedDescription)\n", stderr)
             }
         }
         semaphore.wait()
@@ -224,7 +224,7 @@ private enum OCRProcessFallbackError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .executableNotFound: "Could not find Capso's executable."
+        case .executableNotFound: "Could not find Pasha's executable."
         case .explicitLanguagesUnsupported: "OCR fallback does not support explicit languages."
         case .invalidInputImage: "Could not read the temporary OCR image."
         case .cannotEncodeImage: "Could not prepare the image for OCR retry."
