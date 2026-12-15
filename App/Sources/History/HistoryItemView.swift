@@ -94,6 +94,9 @@ struct HistoryItemView: View {
             isHovered = hovering
             onHoverChanged(hovering)
         }
+        .onReceive(NotificationCenter.default.publisher(for: HistoryWindow.clearHoverRequested)) { _ in
+            isHovered = false
+        }
         .modifier(HistoryCardDrag(
             entryID: entry.id,
             withSelection: dragsWithSelection,

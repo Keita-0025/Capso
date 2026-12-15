@@ -4,18 +4,25 @@ import Quartz
 import SwiftUI
 
 @MainActor
-final class HistoryWindow {
+final class HistoryWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
-    private let coordinator: HistoryCoordinator
-    private let toolbarController: HistoryToolbarController
-    private var observers: [NSObjectProtocol] = []
+    private unowned let coordinator: HistoryCoordinator
+    let model = HistoryToolbarModel()
+    private var toolbarController: HistoryToolbarController?
+    private var pendingClose: Task<Void, Never>?
+    private var lastFrame: NSRect?
 
     /// The grid drops its selection when clicked outside a card or when the window leaves the front.
     static let clearSelectionRequested = Notification.Name("CapsoHistoryClearSelectionRequested")
+    /// Cards and the hover preview drop hover state whenever the window loses key or hides.
+    static let clearHoverRequested = Notification.Name("CapsoHistoryClearHoverRequested")
 
     init(coordinator: HistoryCoordinator) {
         self.coordinator = coordinator
-        let model = HistoryToolbarModel()
+        super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appResigned), name: NSApplication.didResignActiveNotification, object: nil
+        )
         model.tab = switch coordinator.currentFilter {
         case .screenshots: .screenshots
         case .recordings: .recordings
@@ -28,18 +35,25 @@ final class HistoryWindow {
             case .recordings: coordinator?.setFilter(.recordings)
             }
         }
-        toolbarController = HistoryToolbarController(model: model)
+        model.onClearFinished = { [weak self] in
+            guard let self, let window, !window.isVisible, !window.isMiniaturized else { return }
+            window.close()
+            if self.window === window {
+                releaseContents(of: window)
+            }
+        }
     }
 
     func show() {
-        if let window {
-            if window.isMiniaturized {
-                window.deminiaturize(nil)
-            }
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
-        }
+        pendingClose?.cancel()
+        let window = prepareWindow()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func prepareWindow() -> NSWindow {
+        if let window { return window }
 
         let window = HistoryNSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 820, height: 580),
@@ -50,12 +64,18 @@ final class HistoryWindow {
         window.identifier = DockPresenceController.windowIdentifier
         window.title = String(localized: "History")
         window.titlebarAppearsTransparent = true
+        let toolbarController = HistoryToolbarController(model: model)
+        self.toolbarController = toolbarController
         window.toolbar = toolbarController.toolbar
         window.toolbarStyle = .unified
         window.onFind = { [weak toolbarController] in toolbarController?.focusSearch() }
         window.minSize = NSSize(width: 560, height: 400)
         window.isReleasedWhenClosed = false
-        window.center()
+        if let lastFrame {
+            window.setFrame(lastFrame, display: false)
+        } else {
+            window.center()
+        }
 
         let hostingView = NSHostingView(rootView: HistoryView(
             coordinator: coordinator,
@@ -80,9 +100,8 @@ final class HistoryWindow {
         }
 
         self.window = window
-        watchLeavingFront(window)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        window.delegate = self
+        return window
     }
 
     /// Native Liquid Glass behind the whole window on macOS 26, the
@@ -111,17 +130,97 @@ final class HistoryWindow {
         return visualEffect
     }
 
-    private func watchLeavingFront(_ window: NSWindow) {
-        let center = NotificationCenter.default
-        let post = { center.post(name: Self.clearSelectionRequested, object: nil) }
-        observers = [
-            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in post() },
-            center.addObserver(forName: NSWindow.didMiniaturizeNotification, object: window, queue: .main) { _ in post() },
-            // Another app came to the front, or Capso was hidden. Quick
-            // Look and the delete confirmation are Capso's own, so they keep
-            // the selection.
-            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in post() },
-        ]
+    func windowDidBecomeKey(_ notification: Notification) {
+        pendingClose?.cancel()
+    }
+
+    @objc private func appResigned() {
+        guard window != nil else { return }
+        model.isPreviewing = false
+        NotificationCenter.default.post(name: Self.clearHoverRequested, object: nil)
+        NotificationCenter.default.post(name: Self.clearSelectionRequested, object: nil)
+        scheduleClose()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        model.isPreviewing = false
+        NotificationCenter.default.post(name: Self.clearHoverRequested, object: nil)
+        scheduleClose()
+    }
+
+    private func scheduleClose() {
+        guard let window else { return }
+        pendingClose?.cancel()
+        pendingClose = Task { @MainActor [weak self, weak window] in
+            try? await Task.sleep(for: .milliseconds(500))
+            while !Task.isCancelled, let self, let window, self.window === window,
+                  window.isMiniaturized || !window.isKeyWindow || !NSApp.isActive {
+                if !isBusy(window) {
+                    window.close()
+                    if self.window === window, !model.hasPendingClear {
+                        releaseContents(of: window)
+                    }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func isBusy(_ window: NSWindow) -> Bool {
+        let hoverPreviewActive = model.isPreviewing && window.isVisible && !window.isMiniaturized
+        return model.hasPendingClear || hoverPreviewActive || coordinator.isCaptureBusy()
+            || NSApp.modalWindow != nil || window.attachedSheet != nil
+            || NSEvent.pressedMouseButtons != 0
+            || NSApp.windows.contains { $0 is any StackedCaptureCard && $0.isVisible }
+            || (QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared()?.isVisible == true)
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        model.isPreviewing = false
+        scheduleClose()
+        NotificationCenter.default.post(name: Self.clearHoverRequested, object: nil)
+        NotificationCenter.default.post(name: Self.clearSelectionRequested, object: nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window else { return }
+        pendingClose?.cancel()
+        if QLPreviewPanel.sharedPreviewPanelExists() {
+            QLPreviewPanel.shared()?.orderOut(nil)
+        }
+        NotificationCenter.default.post(name: Self.clearHoverRequested, object: nil)
+        NotificationCenter.default.post(name: Self.clearSelectionRequested, object: nil)
+        // The undo toast and its timer must survive a manual close and reopen.
+        if !model.hasPendingClear { releaseContents(of: window) }
+    }
+
+    private func releaseContents(of window: NSWindow) {
+        pendingClose?.cancel()
+        window.orderOut(nil)
+        if let historyWindow = window as? HistoryNSWindow {
+            historyWindow.canAcceptPreviewPanel = false
+        }
+        if QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared() {
+            panel.orderOut(nil)
+            if (panel.dataSource as AnyObject?) === window {
+                panel.dataSource = nil
+            }
+            panel.updateController()
+        }
+        if let historyWindow = window as? HistoryNSWindow {
+            historyWindow.clearPreviewURLs()
+        }
+        lastFrame = window.frame
+        window.delegate = nil
+        window.toolbar = nil
+        window.contentView = nil
+        toolbarController = nil
+        model.onClear = nil
+        model.canClear = nil
+        model.cardFrames = []
+        model.isPreviewing = false
+        self.window = nil
     }
 
     var isVisible: Bool {
@@ -130,13 +229,7 @@ final class HistoryWindow {
 
     func hide() {
         guard let window, window.isVisible || window.isMiniaturized else { return }
-        if QLPreviewPanel.sharedPreviewPanelExists(),
-           let panel = QLPreviewPanel.shared(),
-           panel.isVisible {
-            panel.orderOut(nil)
-        }
-        window.orderOut(nil)
-        NotificationCenter.default.post(name: Self.clearSelectionRequested, object: nil)
+        window.close()
     }
 
     func toggle() {
@@ -206,7 +299,13 @@ private final class HistoryNSWindow: NSWindow, QLPreviewPanelDataSource {
         panel.reloadData()
     }
 
-    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
+    var canAcceptPreviewPanel = true
+
+    func clearPreviewURLs() {
+        previewURLs = []
+    }
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { canAcceptPreviewPanel }
 
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
         // Older SDKs don't mark these callbacks main-actor, though AppKit calls them there.
@@ -222,6 +321,9 @@ private final class HistoryNSWindow: NSWindow, QLPreviewPanelDataSource {
     }
 
     nonisolated func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
-        MainActor.assumeIsolated { previewURLs[index] as NSURL }
+        let url: NSURL? = MainActor.assumeIsolated {
+            previewURLs.indices.contains(index) ? (previewURLs[index] as NSURL) : nil
+        }
+        return url
     }
 }

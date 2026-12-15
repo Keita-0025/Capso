@@ -107,6 +107,12 @@ struct HistoryView: View {
         .onPreferenceChange(HistoryCardFrames.self) { toolbar.cardFrames = $0 }
         .onReceive(NotificationCenter.default.publisher(for: HistoryWindow.clearSelectionRequested)) { _ in
             clearSelection()
+            hoveredEntryID = nil
+            toolbar.isPreviewing = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: HistoryWindow.clearHoverRequested)) { _ in
+            hoveredEntryID = nil
+            toolbar.isPreviewing = false
         }
         // Quitting during the undo time still clears what was shown as cleared.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
@@ -120,6 +126,7 @@ struct HistoryView: View {
             }
         }
         .coordinateSpace(name: Self.browserSpace)
+        .onChange(of: previewEntry?.id) { _, id in toolbar.isPreviewing = id != nil }
         .onPreferenceChange(HistoryCardLayouts.self) { cardLayouts = $0 }
         .overlay {
             HistoryHoverPreviewLayer(
@@ -219,6 +226,7 @@ struct HistoryView: View {
                         }
                     )
                     .id(entry.id)
+                    .onDisappear { setHovered(entry.id, hovering: false) }
                     .simultaneousGesture(TapGesture().onEnded {
                         select(entry.id, modifiers: NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags)
                     })
@@ -250,6 +258,7 @@ struct HistoryView: View {
         let ids = coordinator.allEntryIDs()
         guard !ids.isEmpty else { return }
         clearSelection()
+        toolbar.hasPendingClear = true
         withAnimation(.easeOut(duration: 0.25)) { clearingIDs = ids }
         clearTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(Self.undoSeconds))
@@ -262,6 +271,8 @@ struct HistoryView: View {
         clearTask?.cancel()
         clearTask = nil
         withAnimation(.spring(duration: 0.45, bounce: 0.25)) { clearingIDs = [] }
+        toolbar.hasPendingClear = false
+        toolbar.onClearFinished?()
     }
 
     private func commitClear() {
@@ -270,6 +281,8 @@ struct HistoryView: View {
         let ids = clearingIDs
         clearingIDs = []
         coordinator.deleteEntries(ids: ids)
+        toolbar.hasPendingClear = false
+        toolbar.onClearFinished?()
     }
 
     private var undoToast: some View {
@@ -474,7 +487,7 @@ extension HistoryView {
 }
 
 private struct HistoryCardLayouts: PreferenceKey {
-    static var defaultValue: [UUID: CGRect] = [:]
+    static let defaultValue: [UUID: CGRect] = [:]
 
     static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })

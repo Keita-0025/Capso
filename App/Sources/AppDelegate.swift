@@ -42,6 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureCoordinator = CaptureCoordinator(settings: settings)
         recordingCoordinator = RecordingCoordinator(settings: settings)
         historyCoordinator = HistoryCoordinator(settings: settings)
+        historyCoordinator!.isCaptureBusy = { [weak self] in
+            self?.captureCoordinator?.keepsHistoryOpen == true ||
+                self?.recordingCoordinator?.keepsHistoryOpen == true
+        }
         captureCoordinator!.recordingCoordinator = recordingCoordinator
         captureCoordinator!.historyCoordinator = historyCoordinator
         recordingCoordinator!.historyCoordinator = historyCoordinator
