@@ -10,6 +10,7 @@ struct HistoryItemView: View {
     /// Lets the grid around the card decide what a drag carries: every
     /// selected card when this one is among them.
     var dragsWithSelection = false
+    var onHoverChanged: (Bool) -> Void = { _ in }
     @State private var isHovered = false
     @State private var thumbnailImage: NSImage?
     @State private var showDeleteConfirm = false
@@ -89,7 +90,10 @@ struct HistoryItemView: View {
         .offset(y: isHovered ? -2 : 0)
         .animation(.spring(duration: 0.3, bounce: 0.3), value: isHovered)
         .animation(.easeOut(duration: 0.2), value: isSelected)
-        .onHover { isHovered = $0 }
+        .onHover { hovering in
+            isHovered = hovering
+            onHoverChanged(hovering)
+        }
         .modifier(HistoryCardDrag(
             entryID: entry.id,
             withSelection: dragsWithSelection,

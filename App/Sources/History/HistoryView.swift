@@ -16,6 +16,9 @@ struct HistoryView: View {
     /// its range to this, so cards picked earlier with Command stay picked.
     @State private var rangeBase: Set<UUID> = []
     @State private var columns = 1
+    /// The card under the pointer. The larger preview follows this, the same
+    /// moment the card lifts and shows its actions.
+    @State private var hoveredEntryID: UUID?
     /// Cards fly away at once; the history is only cleared after the undo
     /// window passes.
     @State private var clearingIDs: Set<UUID> = []
@@ -205,7 +208,10 @@ struct HistoryView: View {
                         entry: entry,
                         coordinator: coordinator,
                         isSelected: selection.contains(entry.id),
-                        dragsWithSelection: true
+                        dragsWithSelection: true,
+                        onHoverChanged: { hovering in
+                            setHovered(entry.id, hovering: hovering)
+                        }
                     )
                     .id(entry.id)
                     .simultaneousGesture(TapGesture().onEnded {
@@ -294,11 +300,19 @@ struct HistoryView: View {
         selectableEntries.filter { selection.contains($0.id) }
     }
 
-    /// One card under the keyboard or a plain click. A multi-select stays a
-    /// selection and does not grow a preview.
+    /// The card the pointer is on. Leaving it hides the preview, the same way
+    /// the edit buttons go away.
     private var previewEntry: HistoryEntry? {
-        guard selection.count == 1, let id = selection.first else { return nil }
+        guard let id = hoveredEntryID else { return nil }
         return selectableEntries.first { $0.id == id }
+    }
+
+    private func setHovered(_ id: UUID, hovering: Bool) {
+        if hovering {
+            hoveredEntryID = id
+        } else if hoveredEntryID == id {
+            hoveredEntryID = nil
+        }
     }
 
     /// Stills use the full capture so the preview is sharper than the card.
@@ -449,7 +463,7 @@ extension HistoryView {
     }
 }
 
-/// A still of the one selected capture, a bit larger than its card.
+/// A still of the hovered capture, a bit larger than its card.
 /// It sits above the grid and does not take clicks.
 private struct HistorySelectionPreview: View {
     let entryID: UUID
