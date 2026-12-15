@@ -1,4 +1,5 @@
 // App/Sources/History/HistoryView.swift
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 import HistoryKit
@@ -111,6 +112,16 @@ struct HistoryView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .overlay(alignment: .top) {
+            if let entry = previewEntry, let url = previewImageURL(for: entry) {
+                HistorySelectionPreview(entryID: entry.id, url: url)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 24)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.16), value: previewEntry?.id)
     }
 
     private var grid: some View {
@@ -283,6 +294,24 @@ struct HistoryView: View {
         selectableEntries.filter { selection.contains($0.id) }
     }
 
+    /// One card under the keyboard or a plain click. A multi-select stays a
+    /// selection and does not grow a preview.
+    private var previewEntry: HistoryEntry? {
+        guard selection.count == 1, let id = selection.first else { return nil }
+        return selectableEntries.first { $0.id == id }
+    }
+
+    /// Stills use the full capture so the preview is sharper than the card.
+    /// Recordings fall back to the still thumbnail.
+    private func previewImageURL(for entry: HistoryEntry) -> URL? {
+        switch entry.captureMode {
+        case .recording:
+            return coordinator.thumbnailURL(for: entry)
+        case .area, .fullscreen, .window, .pdfPage, .gif:
+            return coordinator.fullImageURL(for: entry) ?? coordinator.thumbnailURL(for: entry)
+        }
+    }
+
     /// Cards flying away while clearing are out of reach of the keyboard.
     private var selectableEntries: [HistoryEntry] {
         visibleEntries.filter { !clearingIDs.contains($0.id) }
@@ -416,6 +445,36 @@ extension HistoryView {
                     continuation.resume(returning: nil)
                 }
             }
+        }
+    }
+}
+
+/// A still of the one selected capture, a bit larger than its card.
+/// It sits above the grid and does not take clicks.
+private struct HistorySelectionPreview: View {
+    let entryID: UUID
+    let url: URL
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 340, maxHeight: 210)
+                    .padding(6)
+                    .background(Color.black.opacity(0.55))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+            }
+        }
+        .task(id: entryID) {
+            image = NSImage(contentsOf: url)
         }
     }
 }
