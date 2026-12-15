@@ -93,6 +93,7 @@ final class RecordingCoordinator {
     /// True from a skip-toolbar hotkey press until capture has been asked to
     /// start, so a quick second press can't begin a duplicate recording.
     private var isStartingImmediately = false
+    private var pendingRecordingSteps = 0
 
     // Current recording inputs
     private var currentRecordingFormat: RecordingFormatChoice?
@@ -117,7 +118,9 @@ final class RecordingCoordinator {
     /// Start the recording flow: show overlay for area selection.
     func startRecordingFlow() {
         if handleStartRequestWhileBusy() { return }
+        pendingRecordingSteps += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            defer { self?.pendingRecordingSteps -= 1 }
             guard let self else { return }
             if self.settings.recordingSelectsWindow {
                 self.requestWindowSelectionOverlay()
@@ -173,7 +176,9 @@ final class RecordingCoordinator {
         if skipToolbar {
             isStartingImmediately = true
         }
+        pendingRecordingSteps += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            defer { self?.pendingRecordingSteps -= 1 }
             self?.selectFullScreenForRecording(skipToolbar: skipToolbar)
         }
     }
@@ -197,8 +202,10 @@ final class RecordingCoordinator {
     private func requestWindowSelectionOverlay() {
         windowSelectionTask?.cancel()
         let fallbackMode = Self.windowEnumerationFallbackMode(activeMode: activeSelectionMode)
+        pendingRecordingSteps += 1
         windowSelectionTask = Task { [weak self] in
             guard let self else { return }
+            defer { pendingRecordingSteps -= 1 }
             let overlayIDs = Set(overlayWindows.map { CGWindowID($0.windowNumber) })
             do {
                 let windows = try await ContentEnumerator.windows()
@@ -386,7 +393,9 @@ final class RecordingCoordinator {
     }
 
     private func handleWindowSelected(windowID: CGWindowID) {
+        pendingRecordingSteps += 1
         Task {
+            defer { pendingRecordingSteps -= 1 }
             let windows = try? await ContentEnumerator.windows()
             guard let window = windows?.first(where: { $0.id == windowID }) else { return }
 
@@ -630,7 +639,9 @@ final class RecordingCoordinator {
 
         let actuallyStart: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
+            self.pendingRecordingSteps += 1
             Task { @MainActor in
+                defer { self.pendingRecordingSteps -= 1 }
                 guard self.recorder.state == .idle else { return }
                 do {
                     // Show the border before starting the stream so its
@@ -674,7 +685,9 @@ final class RecordingCoordinator {
 
     /// `afterStop` runs only once the recording was stopped and saved.
     func stopRecording(afterStop: (@MainActor () -> Void)? = nil) {
+        pendingRecordingSteps += 1
         Task {
+            defer { pendingRecordingSteps -= 1 }
             do {
                 let result = try await recorder.stopRecording()
                 let cursorTelemetryURL = stopCursorTelemetry()
@@ -799,6 +812,11 @@ final class RecordingCoordinator {
             settings.warnAboutLowDiskSpace = false
         }
         return response == .alertFirstButtonReturn
+    }
+
+    var keepsHistoryOpen: Bool {
+        pendingRecordingSteps > 0 || recorder.state != .idle || isStartingImmediately || countdownWindow != nil
+            || toolbarWindow != nil || !overlayWindows.isEmpty || selectionModeWindow != nil
     }
 
     /// True while a recording is running or paused.

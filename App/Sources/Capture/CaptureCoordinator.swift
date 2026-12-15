@@ -31,6 +31,13 @@ final class CaptureCoordinator {
     private var scrollCaptureOverlay: ScrollCaptureOverlay?
     private var toastWindow: ToastWindow?
 
+    private var capturesInFlight = 0
+
+    var keepsHistoryOpen: Bool {
+        capturesInFlight > 0 || isCaptureSelectionActive || !freezeWindows.isEmpty || scrollCaptureOverlay != nil
+            || scrollCaptureController != nil || hasQuickAccess || quickAccessPreviewWindow?.isVisible == true
+    }
+
     var isCaptureSelectionActive: Bool {
         isSelectionFlowStarting || !overlayWindows.isEmpty
     }
@@ -125,7 +132,9 @@ final class CaptureCoordinator {
             return
         }
 
+        capturesInFlight += 1
         Task {
+            defer { capturesInFlight -= 1 }
             do {
                 let result = try await self.withQuickAccessHidden {
                     try await ScreenCaptureManager.captureFullscreen(
@@ -245,6 +254,8 @@ final class CaptureCoordinator {
     }
 
     func withQuickAccessHidden<T>(_ operation: @MainActor () async throws -> T) async rethrows -> T {
+        capturesInFlight += 1
+        defer { capturesInFlight -= 1 }
         SelectionFlash.dismissAll()
         quickAccessPreviewWindow?.closeImmediately()
         CaptureCardStack.shared.hideTrays()
@@ -451,7 +462,9 @@ final class CaptureCoordinator {
     }
 
     private func performAreaCapture(rect: CGRect, screen: NSScreen) {
+        capturesInFlight += 1
         Task {
+            defer { capturesInFlight -= 1 }
             do {
                 let screenFrame = screen.frame
                 let screenRect = CGRect(

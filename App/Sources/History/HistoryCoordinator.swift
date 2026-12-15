@@ -28,6 +28,7 @@ final class HistoryCoordinator {
     /// windows (such as Settings) can be dismissed before activation.
     var onWillShowWindow: (() -> Void)?
 
+    var isCaptureBusy: () -> Bool = { false }
     private var historyWindow: HistoryWindow?
     private var annotationWindow: AnnotationEditorWindow?
     private let dragFileStore = QuickAccessDragFileStore()

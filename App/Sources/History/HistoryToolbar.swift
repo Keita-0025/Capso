@@ -23,6 +23,9 @@ enum HistoryTab: Int, CaseIterable, Hashable {
 final class HistoryToolbarModel {
     var tab: HistoryTab = .all
     var query = ""
+    @ObservationIgnored var hasPendingClear = false
+    @ObservationIgnored var isPreviewing = false
+    @ObservationIgnored var onClearFinished: (() -> Void)?
     @ObservationIgnored var cardFrames: [CGRect] = []
     @ObservationIgnored var onTabChange: ((HistoryTab) -> Void)?
     @ObservationIgnored var onClear: (() -> Void)?
