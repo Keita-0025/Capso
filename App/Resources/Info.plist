@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Capso</string>
+    <string>Pasha</string>
     <key>CFBundleDisplayName</key>
-    <string>Capso</string>
+    <string>Pasha</string>
     <key>CFBundleIdentifier</key>
     <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleVersion</key>
@@ -23,9 +23,9 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>Capso needs screen recording permission to capture screenshots and record your screen.</string>
+    <string>Pasha needs screen recording permission to capture screenshots and record your screen.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Capso needs microphone access to record audio during screen recordings.</string>
+    <string>Pasha needs microphone access to record audio during screen recordings.</string>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
 </dict>

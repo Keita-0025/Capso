@@ -41,7 +41,7 @@ final class PreferencesWindow {
             defer: false
         )
         window.identifier = DockPresenceController.windowIdentifier
-        window.title = String(localized: "Capso Settings")
+        window.title = String(localized: "Pasha Settings")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true

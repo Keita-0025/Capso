@@ -29,7 +29,7 @@ struct GeneralSettingsView: View {
 
             SettingGroup(title: "Startup") {
                 SettingCard {
-                    SettingRow(label: "Launch at Login", sublabel: "Start Capso when you log in") {
+                    SettingRow(label: "Launch at Login", sublabel: "Start Pasha when you log in") {
                         LaunchAtLogin.Toggle { Text("") }
                             .toggleStyle(.switch)
                             .controlSize(.small)
@@ -69,7 +69,7 @@ struct GeneralSettingsView: View {
                             .toggleStyle(.switch)
                             .controlSize(.small)
                     }
-                    SettingRow(label: "Diagnostic Logs", sublabel: "Open Capso's local log folder", showDivider: true) {
+                    SettingRow(label: "Diagnostic Logs", sublabel: "Open Pasha's local log folder", showDivider: true) {
                         ExternalLinkButton(title: "Open", icon: "folder") {
                             openDiagnosticLogs()
                         }
@@ -108,7 +108,7 @@ struct GeneralSettingsView: View {
         let recordScreen = shortcutDescription(for: .recordScreen) ?? String(localized: "not set")
         let history = shortcutDescription(for: .screenshotHistory) ?? String(localized: "not set")
         return String(
-            format: String(localized: "Capso will keep running, and your global shortcuts still work:\n\n• Capture Area: %@\n• Record Screen: %@\n• Screenshot History: %@\n\nTo open Preferences again, launch Capso from Spotlight, Launchpad, or Finder — even while it's still running."),
+            format: String(localized: "Pasha will keep running, and your global shortcuts still work:\n\n• Capture Area: %@\n• Record Screen: %@\n• Screenshot History: %@\n\nTo open Preferences again, launch Pasha from Spotlight, Launchpad, or Finder — even while it's still running."),
             captureArea, recordScreen, history
         )
     }
