@@ -103,7 +103,7 @@ final class MenuBarController: NSObject {
 
         menu.addItem(menuItem(String(localized: "Preferences..."), action: #selector(openPreferences), key: ",", modifiers: [.command]))
         menu.addItem(.separator())
-        menu.addItem(menuItem(String(localized: "Quit Capso"), action: #selector(quitApp), key: "q", modifiers: [.command]))
+        menu.addItem(menuItem(String(localized: "Quit Pasha"), action: #selector(quitApp), key: "q", modifiers: [.command]))
 
         return menu
     }

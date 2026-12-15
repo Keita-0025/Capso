@@ -9637,142 +9637,142 @@
         }
       }
     },
-    "Capso quit unexpectedly during a recording. What was captured has been saved to %@." : {
+    "Pasha quit unexpectedly during a recording. What was captured has been saved to %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso wurde während einer Aufzeichnung unerwartet beendet. Das bisher Aufgezeichnete wurde unter %@ gesichert."
+            "value" : "Pasha wurde während einer Aufzeichnung unerwartet beendet. Das bisher Aufgezeichnete wurde unter %@ gesichert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso se cerró inesperadamente durante una grabación. Lo que se capturó se ha guardado en %@."
+            "value" : "Pasha se cerró inesperadamente durante una grabación. Lo que se capturó se ha guardado en %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso a quitté de manière inattendue pendant un enregistrement. Ce qui a été capturé a été enregistré dans %@."
+            "value" : "Pasha a quitté de manière inattendue pendant un enregistrement. Ce qui a été capturé a été enregistré dans %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso si è chiuso inaspettatamente durante una registrazione. Quanto catturato è stato salvato in %@."
+            "value" : "Pasha si è chiuso inaspettatamente durante una registrazione. Quanto catturato è stato salvato in %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画中に Capso が予期せず終了しました。それまでに収録された内容は %@ に保存されています。"
+            "value" : "録画中に Pasha が予期せず終了しました。それまでに収録された内容は %@ に保存されています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "녹화 중 Capso가 예기치 않게 종료되었습니다. 그때까지 녹화된 내용은 %@에 저장되었습니다."
+            "value" : "녹화 중 Pasha가 예기치 않게 종료되었습니다. 그때까지 녹화된 내용은 %@에 저장되었습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso foi encerrado inesperadamente durante uma gravação. O que foi gravado foi salvo em %@."
+            "value" : "O Pasha foi encerrado inesperadamente durante uma gravação. O que foi gravado foi salvo em %@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso неожиданно завершил работу во время записи. Записанное сохранено в %@."
+            "value" : "Pasha неожиданно завершил работу во время записи. Записанное сохранено в %@."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso bir kayıt sırasında beklenmedik biçimde kapandı. Yakalanan kısım %@ konumuna kaydedildi."
+            "value" : "Pasha bir kayıt sırasında beklenmedik biçimde kapandı. Yakalanan kısım %@ konumuna kaydedildi."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 在录制期间意外退出。已录制的内容已保存到 %@。"
+            "value" : "Pasha 在录制期间意外退出。已录制的内容已保存到 %@。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 在錄製期間意外結束。已錄製的內容已儲存到 %@。"
+            "value" : "Pasha 在錄製期間意外結束。已錄製的內容已儲存到 %@。"
           }
         }
       }
     },
-    "Capso Settings" : {
+    "Pasha Settings" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso-Einstellungen"
+            "value" : "Pasha-Einstellungen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajustes de Capso"
+            "value" : "Ajustes de Pasha"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglages de Capso"
+            "value" : "Réglages de Pasha"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostazioni di Capso"
+            "value" : "Impostazioni di Pasha"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 設定"
+            "value" : "Pasha 設定"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 설정"
+            "value" : "Pasha 설정"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajustes do Capso"
+            "value" : "Ajustes do Pasha"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Настройки Capso"
+            "value" : "Настройки Pasha"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso Ayarları"
+            "value" : "Pasha Ayarları"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 设置"
+            "value" : "Pasha 设置"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 設定"
+            "value" : "Pasha 設定"
           }
         }
       }
@@ -9982,79 +9982,79 @@
         }
       }
     },
-    "Capso will keep running, and your global shortcuts still work:\n\n• Capture Area: %@\n• Record Screen: %@\n• Screenshot History: %@\n\nTo open Preferences again, launch Capso from Spotlight, Launchpad, or Finder — even while it's still running." : {
+    "Pasha will keep running, and your global shortcuts still work:\n\n• Capture Area: %@\n• Record Screen: %@\n• Screenshot History: %@\n\nTo open Preferences again, launch Pasha from Spotlight, Launchpad, or Finder — even while it's still running." : {
       "comment" : "Body text of the confirmation dialog when the user is about to hide the menu bar icon. Lists the three most useful global shortcuts (Capture Area, Record Screen, Screenshot History) and tells the user how to reopen Preferences afterwards.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso läuft weiter und deine globalen Kurzbefehle funktionieren weiterhin:\n\n• Bereich aufnehmen: %1$@\n• Bildschirm aufzeichnen: %2$@\n• Bildschirmfotoverlauf: %3$@\n\nUm die Einstellungen wieder zu öffnen, starte Capso über Spotlight, Launchpad oder den Finder – auch wenn es bereits läuft."
+            "value" : "Pasha läuft weiter und deine globalen Kurzbefehle funktionieren weiterhin:\n\n• Bereich aufnehmen: %1$@\n• Bildschirm aufzeichnen: %2$@\n• Bildschirmfotoverlauf: %3$@\n\nUm die Einstellungen wieder zu öffnen, starte Pasha über Spotlight, Launchpad oder den Finder – auch wenn es bereits läuft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso will keep running, and your global shortcuts still work:\n\n• Capture Area: %1$@\n• Record Screen: %2$@\n• Screenshot History: %3$@\n\nTo open Preferences again, launch Capso from Spotlight, Launchpad, or Finder — even while it's still running."
+            "value" : "Pasha will keep running, and your global shortcuts still work:\n\n• Capture Area: %1$@\n• Record Screen: %2$@\n• Screenshot History: %3$@\n\nTo open Preferences again, launch Pasha from Spotlight, Launchpad, or Finder — even while it's still running."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso seguirá ejecutándose y tus atajos globales seguirán funcionando:\n\n• Capturar área: %1$@\n• Grabar pantalla: %2$@\n• Historial de capturas: %3$@\n\nPara volver a abrir las preferencias, abre Capso desde Spotlight, Launchpad o el Finder, aunque ya se esté ejecutando."
+            "value" : "Pasha seguirá ejecutándose y tus atajos globales seguirán funcionando:\n\n• Capturar área: %1$@\n• Grabar pantalla: %2$@\n• Historial de capturas: %3$@\n\nPara volver a abrir las preferencias, abre Pasha desde Spotlight, Launchpad o el Finder, aunque ya se esté ejecutando."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso continuera de fonctionner et vos raccourcis globaux resteront actifs :\n\n• Capturer une zone : %1$@\n• Enregistrer l'écran : %2$@\n• Historique des captures d'écran : %3$@\n\nPour rouvrir les Préférences, lancez Capso depuis Spotlight, le Launchpad ou le Finder — même s'il est déjà en cours d'exécution."
+            "value" : "Pasha continuera de fonctionner et vos raccourcis globaux resteront actifs :\n\n• Capturer une zone : %1$@\n• Enregistrer l'écran : %2$@\n• Historique des captures d'écran : %3$@\n\nPour rouvrir les Préférences, lancez Pasha depuis Spotlight, le Launchpad ou le Finder — même s'il est déjà en cours d'exécution."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso continuerà a funzionare e le scorciatoie globali resteranno attive:\n\n• Cattura area: %1$@\n• Registra schermo: %2$@\n• Cronologia istantanee: %3$@\n\nPer aprire di nuovo le Preferenze, avvia Capso da Spotlight, Launchpad o Finder, anche se è già in esecuzione."
+            "value" : "Pasha continuerà a funzionare e le scorciatoie globali resteranno attive:\n\n• Cattura area: %1$@\n• Registra schermo: %2$@\n• Cronologia istantanee: %3$@\n\nPer aprire di nuovo le Preferenze, avvia Pasha da Spotlight, Launchpad o Finder, anche se è già in esecuzione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capsoは動作し続け、グローバルショートカットも引き続き使えます:\n\n• エリアをキャプチャ: %1$@\n• 画面を録画: %2$@\n• スクリーンショット履歴: %3$@\n\n設定を再び開くには、Spotlight、Launchpad、Finder から Capso を起動してください — 起動中でも開きます。"
+            "value" : "Pashaは動作し続け、グローバルショートカットも引き続き使えます:\n\n• エリアをキャプチャ: %1$@\n• 画面を録画: %2$@\n• スクリーンショット履歴: %3$@\n\n設定を再び開くには、Spotlight、Launchpad、Finder から Pasha を起動してください — 起動中でも開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso는 계속 실행되며, 전역 단축키도 정상적으로 작동합니다:\n\n• 영역 캡처: %1$@\n• 화면 녹화: %2$@\n• 스크린샷 기록: %3$@\n\n환경설정을 다시 열려면 Spotlight, Launchpad 또는 Finder에서 Capso를 실행하세요 — 실행 중이어도 열립니다."
+            "value" : "Pasha는 계속 실행되며, 전역 단축키도 정상적으로 작동합니다:\n\n• 영역 캡처: %1$@\n• 화면 녹화: %2$@\n• 스크린샷 기록: %3$@\n\n환경설정을 다시 열려면 Spotlight, Launchpad 또는 Finder에서 Pasha를 실행하세요 — 실행 중이어도 열립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso continuará em execução e seus atalhos globais continuarão funcionando:\n\n• Capturar Área: %1$@\n• Gravar Tela: %2$@\n• Histórico de Capturas de Tela: %3$@\n\nPara abrir as Preferências novamente, abra o Capso pelo Spotlight, Launchpad ou Finder — mesmo que ele já esteja em execução."
+            "value" : "O Pasha continuará em execução e seus atalhos globais continuarão funcionando:\n\n• Capturar Área: %1$@\n• Gravar Tela: %2$@\n• Histórico de Capturas de Tela: %3$@\n\nPara abrir as Preferências novamente, abra o Pasha pelo Spotlight, Launchpad ou Finder — mesmo que ele já esteja em execução."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso продолжит работать, и глобальные сочетания клавиш останутся доступны:\n\n• Снять область: %1$@\n• Записать экран: %2$@\n• История снимков экрана: %3$@\n\nЧтобы снова открыть настройки, запустите Capso из Spotlight, Launchpad или Finder — даже если приложение уже работает."
+            "value" : "Pasha продолжит работать, и глобальные сочетания клавиш останутся доступны:\n\n• Снять область: %1$@\n• Записать экран: %2$@\n• История снимков экрана: %3$@\n\nЧтобы снова открыть настройки, запустите Pasha из Spotlight, Launchpad или Finder — даже если приложение уже работает."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso çalışmaya devam edecek ve genel kısayollarınız çalışmayı sürdürecek:\n\n• Alanı Yakala: %@\n• Ekranı Kaydet: %@\n• Ekran Görüntüsü Geçmişi: %@\n\nTercihleri yeniden açmak için Capso'yu Spotlight, Launchpad veya Finder'dan başlatın; bu, hâlâ çalışıyor olsa bile geçerlidir."
+            "value" : "Pasha çalışmaya devam edecek ve genel kısayollarınız çalışmayı sürdürecek:\n\n• Alanı Yakala: %@\n• Ekranı Kaydet: %@\n• Ekran Görüntüsü Geçmişi: %@\n\nTercihleri yeniden açmak için Pasha'yu Spotlight, Launchpad veya Finder'dan başlatın; bu, hâlâ çalışıyor olsa bile geçerlidir."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 会继续运行,全局快捷键仍可正常使用:\n\n• 截取区域: %1$@\n• 录制屏幕: %2$@\n• 截图历史: %3$@\n\n要再次打开偏好设置,从 Spotlight、Launchpad 或 Finder 启动 Capso 即可——即使它正在运行也可以。"
+            "value" : "Pasha 会继续运行,全局快捷键仍可正常使用:\n\n• 截取区域: %1$@\n• 录制屏幕: %2$@\n• 截图历史: %3$@\n\n要再次打开偏好设置,从 Spotlight、Launchpad 或 Finder 启动 Pasha 即可——即使它正在运行也可以。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 會繼續執行，全域快速鍵仍可使用：\n\n• 擷取區域：%1$@\n• 錄製螢幕：%2$@\n• 截圖歷史記錄：%3$@\n\n若要再次打開偏好設定，請從 Spotlight、啟動台或 Finder 啟動 Capso — 即使它仍在執行中也可以。"
+            "value" : "Pasha 會繼續執行，全域快速鍵仍可使用：\n\n• 擷取區域：%1$@\n• 錄製螢幕：%2$@\n• 截圖歷史記錄：%3$@\n\n若要再次打開偏好設定，請從 Spotlight、啟動台或 Finder 啟動 Pasha — 即使它仍在執行中也可以。"
           }
         }
       }
@@ -35282,72 +35282,72 @@
         }
       }
     },
-    "Open Capso's local log folder" : {
+    "Open Pasha's local log folder" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lokalen Protokollordner von Capso öffnen"
+            "value" : "Lokalen Protokollordner von Pasha öffnen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir la carpeta de registros locales de Capso"
+            "value" : "Abrir la carpeta de registros locales de Pasha"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir le dossier des journaux locaux de Capso"
+            "value" : "Ouvrir le dossier des journaux locaux de Pasha"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri la cartella dei log locali di Capso"
+            "value" : "Apri la cartella dei log locali di Pasha"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capsoのローカルログフォルダを開く"
+            "value" : "Pashaのローカルログフォルダを開く"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 로컬 로그 폴더 열기"
+            "value" : "Pasha 로컬 로그 폴더 열기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir a pasta local de registros do Capso"
+            "value" : "Abrir a pasta local de registros do Pasha"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открыть папку с локальными журналами Capso"
+            "value" : "Открыть папку с локальными журналами Pasha"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso'nun yerel günlük klasörünü aç"
+            "value" : "Pasha'nun yerel günlük klasörünü aç"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Capso 的本地日志文件夹"
+            "value" : "打开 Pasha 的本地日志文件夹"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開 Capso 的本機記錄檔案夾"
+            "value" : "打開 Pasha 的本機記錄檔案夾"
           }
         }
       }
@@ -40140,72 +40140,72 @@
         }
       }
     },
-    "Quit Capso" : {
+    "Quit Pasha" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso beenden"
+            "value" : "Pasha beenden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salir de Capso"
+            "value" : "Salir de Pasha"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitter Capso"
+            "value" : "Quitter Pasha"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esci da Capso"
+            "value" : "Esci da Pasha"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso を終了"
+            "value" : "Pasha を終了"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 종료"
+            "value" : "Pasha 종료"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Encerrar o Capso"
+            "value" : "Encerrar o Pasha"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завершить Capso"
+            "value" : "Завершить Pasha"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso'dan Çık"
+            "value" : "Pasha'dan Çık"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出 Capso"
+            "value" : "退出 Pasha"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "結束 Capso"
+            "value" : "結束 Pasha"
           }
         }
       }
@@ -50028,72 +50028,72 @@
         }
       }
     },
-    "Start Capso when you log in" : {
+    "Start Pasha when you log in" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso bei der Anmeldung starten"
+            "value" : "Pasha bei der Anmeldung starten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir Capso al iniciar sesión"
+            "value" : "Abrir Pasha al iniciar sesión"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir Capso lorsque vous ouvrez une session"
+            "value" : "Ouvrir Pasha lorsque vous ouvrez une session"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avvia Capso al login"
+            "value" : "Avvia Pasha al login"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac にログインしたときに Capso を自動起動"
+            "value" : "Mac にログインしたときに Pasha を自動起動"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac에 로그인할 때 Capso 자동 실행"
+            "value" : "Mac에 로그인할 때 Pasha 자동 실행"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir o Capso ao iniciar sessão"
+            "value" : "Abrir o Pasha ao iniciar sessão"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открывать Capso при входе в систему"
+            "value" : "Открывать Pasha при входе в систему"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oturum açıldığında Capso'yu başlat"
+            "value" : "Oturum açıldığında Pasha'yu başlat"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录 Mac 时自动启动 Capso"
+            "value" : "登录 Mac 时自动启动 Pasha"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入時啟動 Capso"
+            "value" : "登入時啟動 Pasha"
           }
         }
       }

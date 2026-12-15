@@ -926,7 +926,7 @@ final class RecordingCoordinator {
             saveRecordingToHistory(url: savedURL, format: .video, entryID: UUID())
             Self.postNotification(
                 title: String(localized: "Recording recovered"),
-                body: String(localized: "Capso quit unexpectedly during a recording. What was captured has been saved to \(savedURL.deletingLastPathComponent().path).")
+                body: String(localized: "Pasha quit unexpectedly during a recording. What was captured has been saved to \(savedURL.deletingLastPathComponent().path).")
             )
         }
     }

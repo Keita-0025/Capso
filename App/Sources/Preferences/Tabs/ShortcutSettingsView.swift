@@ -303,7 +303,7 @@ private struct SystemScreenshotShortcutsCard: View {
                 banner(
                     icon: "exclamationmark.triangle",
                     tint: .orange,
-                    text: "macOS still uses ⇧⌘3 and ⇧⌘4 for its own screenshots. To use them for Capso, turn off the shortcuts under Keyboard Shortcuts → Screenshots."
+                    text: "macOS still uses ⇧⌘3 and ⇧⌘4 for its own screenshots. To use them for Pasha, turn off the shortcuts under Keyboard Shortcuts → Screenshots."
                 ) {
                     Button("Open Keyboard Settings") { NSWorkspace.shared.open(SystemScreenshotShortcuts.settingsURL) }
                 }
@@ -311,7 +311,7 @@ private struct SystemScreenshotShortcutsCard: View {
                 banner(
                     icon: "keyboard",
                     tint: .blue,
-                    text: "The macOS screenshot shortcuts are off. Capso can take them over: ⇧⌘3 Capture Fullscreen, ⇧⌘4 Capture Area."
+                    text: "The macOS screenshot shortcuts are off. Pasha can take them over: ⇧⌘3 Capture Fullscreen, ⇧⌘4 Capture Area."
                 ) {
                     Button("Use ⇧⌘3 / ⇧⌘4") {
                         for (name, key) in Self.assignments {

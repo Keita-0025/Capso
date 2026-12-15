@@ -89,7 +89,7 @@ struct PreferencesView: View {
                     .frame(width: 7, height: 7)
                     .shadow(color: accentPalette.glowColor.opacity(0.8), radius: 4)
 
-                Text("Capso")
+                Text("Pasha")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .tracking(0.3)
