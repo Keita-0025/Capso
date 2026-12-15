@@ -6,6 +6,8 @@
     <string>Pasha</string>
     <key>CFBundleDisplayName</key>
     <string>Pasha</string>
+    <key>LSHasLocalizedDisplayName</key>
+    <true/>
     <key>CFBundleIdentifier</key>
     <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleVersion</key>

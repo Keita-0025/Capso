@@ -25,16 +25,16 @@ struct FileNamingTests {
         return components.date!
     }
 
-    @Test("Default screenshot name contains 'Capso Screenshot'")
+    @Test("Default screenshot name contains 'Pasha Screenshot'")
     func defaultScreenshotName() {
         let name = FileNaming.generateName(for: .screenshot)
-        #expect(name.hasPrefix("Capso Screenshot"))
+        #expect(name.hasPrefix("Pasha Screenshot"))
     }
 
-    @Test("Default recording name contains 'Capso Recording'")
+    @Test("Default recording name contains 'Pasha Recording'")
     func defaultRecordingName() {
         let name = FileNaming.generateName(for: .recording)
-        #expect(name.hasPrefix("Capso Recording"))
+        #expect(name.hasPrefix("Pasha Recording"))
     }
 
     @Test("Name includes date components")
@@ -49,7 +49,7 @@ struct FileNamingTests {
         let date = Date(timeIntervalSince1970: 1_705_348_800)
         let name = FileNaming.generateName(for: .screenshot, date: date, sourceAppName: "Safari")
 
-        #expect(name.hasPrefix("Capso Screenshot - Safari "))
+        #expect(name.hasPrefix("Pasha Screenshot - Safari "))
     }
 
     @Test("Source app name is sanitized for filenames")
@@ -62,12 +62,12 @@ struct FileNamingTests {
             sourceAppName: "Foo/Bar:Beta"
         )
 
-        #expect(fileName.hasPrefix("Capso Screenshot - Foo-Bar-Beta "))
+        #expect(fileName.hasPrefix("Pasha Screenshot - Foo-Bar-Beta "))
         #expect(fileName.hasSuffix(".png"))
     }
 
-    @Test("Custom screenshot template can omit Capso prefix")
-    func customScreenshotTemplateOmitsCapsoPrefix() {
+    @Test("Custom screenshot template can omit Pasha prefix")
+    func customScreenshotTemplateOmitsPashaPrefix() {
         let date = localDate()
         let fileName = FileNaming.generateFileName(
             for: .screenshot,
@@ -102,16 +102,16 @@ struct FileNamingTests {
             for: .screenshot,
             date: date,
             sourceAppName: "Safari",
-            template: "Capso Screenshot{source} {timestamp}"
+            template: "Pasha Screenshot{source} {timestamp}"
         )
         let withoutApp = FileNaming.generateName(
             for: .screenshot,
             date: date,
-            template: "Capso Screenshot{source} {timestamp}"
+            template: "Pasha Screenshot{source} {timestamp}"
         )
 
-        #expect(withApp == "Capso Screenshot - Safari 2024-01-15 at 16.00.00")
-        #expect(withoutApp == "Capso Screenshot 2024-01-15 at 16.00.00")
+        #expect(withApp == "Pasha Screenshot - Safari 2024-01-15 at 16.00.00")
+        #expect(withoutApp == "Pasha Screenshot 2024-01-15 at 16.00.00")
     }
 
     @Test("Unknown filename tokens remain visible")
@@ -135,7 +135,7 @@ struct FileNamingTests {
             template: "   "
         )
 
-        #expect(name == "Capso Screenshot 2024-01-15 at 16.00.00")
+        #expect(name == "Pasha Screenshot 2024-01-15 at 16.00.00")
     }
 
     @Test("Rendered filename strips unsafe characters")

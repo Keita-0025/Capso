@@ -19,6 +19,9 @@ struct HistoryView: View {
     /// The card under the pointer. The larger preview follows this, the same
     /// moment the card lifts and shows its actions.
     @State private var hoveredEntryID: UUID?
+    /// Card frames in the history browser, so the preview can sit beside the
+    /// card instead of under the toolbar.
+    @State private var cardLayouts: [UUID: CGRect] = [:]
     /// Cards fly away at once; the history is only cleared after the undo
     /// window passes.
     @State private var clearingIDs: Set<UUID> = []
@@ -28,6 +31,7 @@ struct HistoryView: View {
     private static let cardMinWidth: CGFloat = 180
     private static let gridSpacing: CGFloat = 14
     private static let undoSeconds: Double = 5
+    private static let browserSpace = "historyBrowser"
 
     private var query: String { toolbar.query }
 
@@ -115,16 +119,17 @@ struct HistoryView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .overlay(alignment: .top) {
-            if let entry = previewEntry, let url = previewImageURL(for: entry) {
-                HistorySelectionPreview(entryID: entry.id, url: url)
-                    .padding(.top, 8)
-                    .padding(.horizontal, 24)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
+        .coordinateSpace(name: Self.browserSpace)
+        .onPreferenceChange(HistoryCardLayouts.self) { cardLayouts = $0 }
+        .overlay {
+            HistoryHoverPreviewLayer(
+                entry: previewEntry,
+                card: previewEntry.flatMap { cardLayouts[$0.id] },
+                thumbnailURL: previewEntry.flatMap { coordinator.thumbnailURL(for: $0) },
+                fullURL: previewEntry.flatMap { previewImageURL(for: $0) }
+            )
+            .allowsHitTesting(false)
         }
-        .animation(.easeOut(duration: 0.16), value: previewEntry?.id)
     }
 
     private var grid: some View {
@@ -221,10 +226,15 @@ struct HistoryView: View {
                     .background {
                         if !clearingIDs.contains(entry.id) {
                             GeometryReader { geometry in
-                                Color.clear.preference(
-                                    key: HistoryCardFrames.self,
-                                    value: [geometry.frame(in: .global)]
-                                )
+                                Color.clear
+                                    .preference(
+                                        key: HistoryCardFrames.self,
+                                        value: [geometry.frame(in: .global)]
+                                    )
+                                    .preference(
+                                        key: HistoryCardLayouts.self,
+                                        value: [entry.id: geometry.frame(in: .named(Self.browserSpace))]
+                                    )
                             }
                         }
                     }
@@ -463,12 +473,93 @@ extension HistoryView {
     }
 }
 
-/// A still of the hovered capture, a bit larger than its card.
-/// It sits above the grid and does not take clicks.
+private struct HistoryCardLayouts: PreferenceKey {
+    static var defaultValue: [UUID: CGRect] = [:]
+
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// The hovered photo, drawn beside its card and kept off the card so the
+/// pointer does not lose the hover.
+private struct HistoryHoverPreviewLayer: View {
+    let entry: HistoryEntry?
+    let card: CGRect?
+    let thumbnailURL: URL?
+    let fullURL: URL?
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let entry, let card, card.width > 1, let thumbnailURL {
+                let size = Self.previewSize(for: entry, card: card, bounds: proxy.size)
+                let origin = Self.previewOrigin(card: card, size: size, bounds: proxy.size)
+                HistorySelectionPreview(
+                    entryID: entry.id,
+                    thumbnailURL: thumbnailURL,
+                    fullURL: fullURL
+                )
+                .frame(width: size.width, height: size.height)
+                .position(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
+            }
+        }
+    }
+
+    /// Whole photo, clearly bigger than the cropped card, still inside the window.
+    private static func previewSize(for entry: HistoryEntry, card: CGRect, bounds: CGSize) -> CGSize {
+        let aspect = entry.imageWidth > 0 && entry.imageHeight > 0
+            ? CGFloat(entry.imageWidth) / CGFloat(entry.imageHeight)
+            : 16.0 / 10.0
+        var width = min(max(card.width * 1.75, 260), min(440, bounds.width - 24))
+        var height = width / aspect
+        let maxHeight = min(320, bounds.height - 24)
+        if height > maxHeight {
+            height = maxHeight
+            width = height * aspect
+        }
+        return CGSize(width: max(width, 1), height: max(height, 1))
+    }
+
+    /// Beside the card when there is room. Otherwise above or below it, never on top of it.
+    private static func previewOrigin(card: CGRect, size: CGSize, bounds: CGSize) -> CGPoint {
+        let gap: CGFloat = 12
+        let right = card.maxX + gap
+        let left = card.minX - gap - size.width
+        let x: CGFloat
+        let placedBeside: Bool
+        if bounds.width - right >= size.width {
+            x = right
+            placedBeside = true
+        } else if left >= 8 {
+            x = left
+            placedBeside = true
+        } else {
+            x = min(max(8, card.midX - size.width / 2), max(8, bounds.width - size.width - 8))
+            placedBeside = false
+        }
+        var y = min(max(8, card.midY - size.height / 2), max(8, bounds.height - size.height - 8))
+        if !placedBeside {
+            let above = card.minY - gap - size.height
+            y = above >= 8 ? above : min(card.maxY + gap, max(8, bounds.height - size.height - 8))
+        }
+        return CGPoint(x: x, y: y)
+    }
+}
+
+/// A still of the hovered capture. The thumbnail shows immediately; the full
+/// image replaces it when it has loaded.
 private struct HistorySelectionPreview: View {
     let entryID: UUID
-    let url: URL
+    let thumbnailURL: URL
+    let fullURL: URL?
     @State private var image: NSImage?
+
+    init(entryID: UUID, thumbnailURL: URL, fullURL: URL?) {
+        self.entryID = entryID
+        self.thumbnailURL = thumbnailURL
+        self.fullURL = fullURL
+        _image = State(initialValue: NSImage(contentsOf: thumbnailURL))
+    }
 
     var body: some View {
         Group {
@@ -476,19 +567,21 @@ private struct HistorySelectionPreview: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: 340, maxHeight: 210)
-                    .padding(6)
-                    .background(Color.black.opacity(0.55))
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
                     }
-                    .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+                    .shadow(color: .black.opacity(0.32), radius: 16, y: 8)
             }
         }
         .task(id: entryID) {
-            image = NSImage(contentsOf: url)
+            guard let fullURL, fullURL != thumbnailURL else { return }
+            if let loaded = NSImage(contentsOf: fullURL) {
+                image = loaded
+            }
         }
     }
 }

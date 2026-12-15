@@ -3612,72 +3612,72 @@
         }
       }
     },
-    "About Capso" : {
+    "About Pasha" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Über Capso"
+            "value" : "Über Pasha"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acerca de Capso"
+            "value" : "Acerca de Pasha"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À propos de Capso"
+            "value" : "À propos de Pasha"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Informazioni su Capso"
+            "value" : "Informazioni su Pasha"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso について"
+            "value" : "Pasha について"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 정보"
+            "value" : "Pasha 정보"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sobre o Capso"
+            "value" : "Sobre o Pasha"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "О программе Capso"
+            "value" : "О программе Pasha"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso Hakkında"
+            "value" : "Pasha Hakkında"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关于 Capso"
+            "value" : "关于 Pasha"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "關於 Capso"
+            "value" : "關於 Pasha"
           }
         }
       }
@@ -5637,142 +5637,142 @@
         }
       }
     },
-    "Another app used Capso to capture your screen." : {
+    "Another app used Pasha to capture your screen." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine andere App hat mit Capso deinen Bildschirm aufgenommen."
+            "value" : "Eine andere App hat mit Pasha deinen Bildschirm aufgenommen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otra app ha usado Capso para capturar tu pantalla."
+            "value" : "Otra app ha usado Pasha para capturar tu pantalla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une autre app a utilisé Capso pour capturer votre écran."
+            "value" : "Une autre app a utilisé Pasha pour capturer votre écran."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un'altra app ha usato Capso per catturare lo schermo."
+            "value" : "Un'altra app ha usato Pasha per catturare lo schermo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "別のアプリが Capso を使って画面をキャプチャしました。"
+            "value" : "別のアプリが Pasha を使って画面をキャプチャしました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다른 앱이 Capso를 사용해 화면을 캡처했습니다."
+            "value" : "다른 앱이 Pasha를 사용해 화면을 캡처했습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro app usou o Capso para capturar sua tela."
+            "value" : "Outro app usou o Pasha para capturar sua tela."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Другое приложение использовало Capso для снимка экрана."
+            "value" : "Другое приложение использовало Pasha для снимка экрана."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başka bir uygulama ekranınızı yakalamak için Capso'yu kullandı."
+            "value" : "Başka bir uygulama ekranınızı yakalamak için Pasha'yu kullandı."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一个 App 使用 Capso 截取了你的屏幕。"
+            "value" : "另一个 App 使用 Pasha 截取了你的屏幕。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一個 App 使用 Capso 擷取了你的螢幕。"
+            "value" : "另一個 App 使用 Pasha 擷取了你的螢幕。"
           }
         }
       }
     },
-    "Another app wants to control Capso" : {
+    "Another app wants to control Pasha" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine andere App möchte Capso steuern"
+            "value" : "Eine andere App möchte Pasha steuern"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otra app quiere controlar Capso"
+            "value" : "Otra app quiere controlar Pasha"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une autre app souhaite contrôler Capso"
+            "value" : "Une autre app souhaite contrôler Pasha"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un'altra app vuole controllare Capso"
+            "value" : "Un'altra app vuole controllare Pasha"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "別のアプリが Capso を操作しようとしています"
+            "value" : "別のアプリが Pasha を操作しようとしています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다른 앱이 Capso를 제어하려고 합니다"
+            "value" : "다른 앱이 Pasha를 제어하려고 합니다"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro app quer controlar o Capso"
+            "value" : "Outro app quer controlar o Pasha"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Другое приложение хочет управлять Capso"
+            "value" : "Другое приложение хочет управлять Pasha"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başka bir uygulama Capso'yu kontrol etmek istiyor"
+            "value" : "Başka bir uygulama Pasha'yu kontrol etmek istiyor"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一个 App 想要控制 Capso"
+            "value" : "另一个 App 想要控制 Pasha"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一個 App 想要控制 Capso"
+            "value" : "另一個 App 想要控制 Pasha"
           }
         }
       }
@@ -9157,72 +9157,72 @@
         }
       }
     },
-    "Camera access is turned off. Enable Capso in System Settings > Privacy & Security > Camera, then try again." : {
+    "Camera access is turned off. Enable Pasha in System Settings > Privacy & Security > Camera, then try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Kamerazugriff ist deaktiviert. Aktiviere Capso unter Systemeinstellungen > Datenschutz & Sicherheit > Kamera und versuche es erneut."
+            "value" : "Der Kamerazugriff ist deaktiviert. Aktiviere Pasha unter Systemeinstellungen > Datenschutz & Sicherheit > Kamera und versuche es erneut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El acceso a la cámara está desactivado. Activa Capso en Ajustes del Sistema > Privacidad y seguridad > Cámara y vuelve a intentarlo."
+            "value" : "El acceso a la cámara está desactivado. Activa Pasha en Ajustes del Sistema > Privacidad y seguridad > Cámara y vuelve a intentarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'accès à la caméra est désactivé. Activez Capso dans Réglages Système > Confidentialité et sécurité > Caméra, puis réessayez."
+            "value" : "L'accès à la caméra est désactivé. Activez Pasha dans Réglages Système > Confidentialité et sécurité > Caméra, puis réessayez."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'accesso alla fotocamera è disattivato. Attiva Capso in Impostazioni di Sistema > Privacy e sicurezza > Fotocamera, poi riprova."
+            "value" : "L'accesso alla fotocamera è disattivato. Attiva Pasha in Impostazioni di Sistema > Privacy e sicurezza > Fotocamera, poi riprova."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カメラへのアクセスがオフになっています。システム設定 > プライバシーとセキュリティ > カメラ で Capso を有効にしてから、もう一度お試しください。"
+            "value" : "カメラへのアクセスがオフになっています。システム設定 > プライバシーとセキュリティ > カメラ で Pasha を有効にしてから、もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카메라 접근이 꺼져 있습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 Capso를 활성화한 후 다시 시도하세요."
+            "value" : "카메라 접근이 꺼져 있습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 Pasha를 활성화한 후 다시 시도하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O acesso à câmera está desativado. Ative o Capso em Ajustes do Sistema > Privacidade e Segurança > Câmera e tente novamente."
+            "value" : "O acesso à câmera está desativado. Ative o Pasha em Ajustes do Sistema > Privacidade e Segurança > Câmera e tente novamente."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Доступ к камере отключен. Включите Capso в разделе Системные настройки > Конфиденциальность и безопасность > Камера и повторите попытку."
+            "value" : "Доступ к камере отключен. Включите Pasha в разделе Системные настройки > Конфиденциальность и безопасность > Камера и повторите попытку."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kamera erişimi kapalı. Sistem Ayarları > Gizlilik ve Güvenlik > Kamera bölümünden Capso'yu etkinleştirin, sonra yeniden deneyin."
+            "value" : "Kamera erişimi kapalı. Sistem Ayarları > Gizlilik ve Güvenlik > Kamera bölümünden Pasha'yu etkinleştirin, sonra yeniden deneyin."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "摄像头访问已关闭。请在“系统设置” > “隐私与安全性” > “摄像头”中启用 Capso，然后重试。"
+            "value" : "摄像头访问已关闭。请在“系统设置” > “隐私与安全性” > “摄像头”中启用 Pasha，然后重试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "相機取用權限已關閉。請在「系統設定」>「隱私權與安全性」>「相機」中啟用 Capso，然後再試一次。"
+            "value" : "相機取用權限已關閉。請在「系統設定」>「隱私權與安全性」>「相機」中啟用 Pasha，然後再試一次。"
           }
         }
       }
@@ -9507,132 +9507,132 @@
         }
       }
     },
-    "Capso prepends this to every uploaded filename to build the share link. If you set up a custom domain in R2, paste that here — otherwise use the pub-…r2.dev URL from your bucket's Public access section." : {
+    "Pasha prepends this to every uploaded filename to build the share link. If you set up a custom domain in R2, paste that here — otherwise use the pub-…r2.dev URL from your bucket's Public access section." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso stellt dies jedem hochgeladenen Dateinamen voran, um den Link zum Teilen zu bilden. Hast du in R2 eine eigene Domain eingerichtet, füge sie hier ein – ansonsten verwende die pub-…r2.dev-URL aus dem Abschnitt „Public access“ deines Buckets."
+            "value" : "Pasha stellt dies jedem hochgeladenen Dateinamen voran, um den Link zum Teilen zu bilden. Hast du in R2 eine eigene Domain eingerichtet, füge sie hier ein – ansonsten verwende die pub-…r2.dev-URL aus dem Abschnitt „Public access“ deines Buckets."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso antepone esto a cada nombre de archivo subido para crear el enlace para compartir. Si has configurado un dominio personalizado en R2, pégalo aquí; si no, usa la URL pub-…r2.dev de la sección Public access de tu bucket."
+            "value" : "Pasha antepone esto a cada nombre de archivo subido para crear el enlace para compartir. Si has configurado un dominio personalizado en R2, pégalo aquí; si no, usa la URL pub-…r2.dev de la sección Public access de tu bucket."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso ajoute ce préfixe à chaque nom de fichier téléversé pour créer le lien de partage. Si vous avez configuré un domaine personnalisé dans R2, collez-le ici — sinon, utilisez l'URL pub-…r2.dev de la section Public access de votre bucket."
+            "value" : "Pasha ajoute ce préfixe à chaque nom de fichier téléversé pour créer le lien de partage. Si vous avez configuré un domaine personnalisé dans R2, collez-le ici — sinon, utilisez l'URL pub-…r2.dev de la section Public access de votre bucket."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso aggiunge questo prefisso al nome di ogni file caricato per creare il link di condivisione. Se hai configurato un dominio personalizzato in R2, incollalo qui; altrimenti usa l'URL pub-…r2.dev dalla sezione Public access del bucket."
+            "value" : "Pasha aggiunge questo prefisso al nome di ogni file caricato per creare il link di condivisione. Se hai configurato un dominio personalizzato in R2, incollalo qui; altrimenti usa l'URL pub-…r2.dev dalla sezione Public access del bucket."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso はこれをアップロードされたファイル名の先頭に付加して共有リンクを生成します。R2 でカスタムドメインを設定した場合はそれを貼り付けてください — そうでない場合はバケットの Public access セクションにある pub-…r2.dev の URL を使用してください。"
+            "value" : "Pasha はこれをアップロードされたファイル名の先頭に付加して共有リンクを生成します。R2 でカスタムドメインを設定した場合はそれを貼り付けてください — そうでない場合はバケットの Public access セクションにある pub-…r2.dev の URL を使用してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso는 업로드된 파일명 앞에 이것을 붙여 공유 링크를 만듭니다. R2에서 커스텀 도메인을 설정했다면 여기에 붙여 넣으세요 — 그렇지 않은 경우 버킷의 Public access 섹션에 있는 pub-…r2.dev URL을 사용하세요."
+            "value" : "Pasha는 업로드된 파일명 앞에 이것을 붙여 공유 링크를 만듭니다. R2에서 커스텀 도메인을 설정했다면 여기에 붙여 넣으세요 — 그렇지 않은 경우 버킷의 Public access 섹션에 있는 pub-…r2.dev URL을 사용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso adiciona isto antes de cada nome de arquivo enviado para montar o link de compartilhamento. Se você configurou um domínio personalizado no R2, cole-o aqui — caso contrário, use o URL pub-…r2.dev da seção Public access do seu bucket."
+            "value" : "O Pasha adiciona isto antes de cada nome de arquivo enviado para montar o link de compartilhamento. Se você configurou um domínio personalizado no R2, cole-o aqui — caso contrário, use o URL pub-…r2.dev da seção Public access do seu bucket."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso добавляет это значение перед именем каждого загруженного файла, чтобы получить ссылку для обмена. Если вы настроили в R2 собственный домен, вставьте его сюда, иначе используйте URL вида pub-…r2.dev из раздела Public access вашего бакета."
+            "value" : "Pasha добавляет это значение перед именем каждого загруженного файла, чтобы получить ссылку для обмена. Если вы настроили в R2 собственный домен, вставьте его сюда, иначе используйте URL вида pub-…r2.dev из раздела Public access вашего бакета."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 会将此前缀拼接到每个上传文件名前，生成分享链接。如果您在 R2 中配置了自定义域名，请粘贴于此 — 否则请使用存储桶 Public access 部分中的 pub-…r2.dev URL。"
+            "value" : "Pasha 会将此前缀拼接到每个上传文件名前，生成分享链接。如果您在 R2 中配置了自定义域名，请粘贴于此 — 否则请使用存储桶 Public access 部分中的 pub-…r2.dev URL。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 會將此前綴加在每個上傳的檔案名稱前面，以產生分享連結。如果你在 R2 中設定了自訂網域，請貼在這裡 — 否則請使用儲存貯體 Public access 區段中的 pub-…r2.dev URL。"
+            "value" : "Pasha 會將此前綴加在每個上傳的檔案名稱前面，以產生分享連結。如果你在 R2 中設定了自訂網域，請貼在這裡 — 否則請使用儲存貯體 Public access 區段中的 pub-…r2.dev URL。"
           }
         }
       }
     },
-    "Capso prepends this to every uploaded filename to build the share link. Use your custom domain if you connected one, otherwise use the pub-…r2.dev URL from the Public Development URL section." : {
+    "Pasha prepends this to every uploaded filename to build the share link. Use your custom domain if you connected one, otherwise use the pub-…r2.dev URL from the Public Development URL section." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso stellt dies jedem hochgeladenen Dateinamen voran, um den Link zum Teilen zu bilden. Verwende deine eigene Domain, falls verbunden, ansonsten die pub-…r2.dev-URL aus dem Abschnitt „Public Development URL“."
+            "value" : "Pasha stellt dies jedem hochgeladenen Dateinamen voran, um den Link zum Teilen zu bilden. Verwende deine eigene Domain, falls verbunden, ansonsten die pub-…r2.dev-URL aus dem Abschnitt „Public Development URL“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso antepone esto a cada nombre de archivo subido para crear el enlace para compartir. Usa tu dominio personalizado si has conectado uno; si no, usa la URL pub-…r2.dev de la sección Public Development URL."
+            "value" : "Pasha antepone esto a cada nombre de archivo subido para crear el enlace para compartir. Usa tu dominio personalizado si has conectado uno; si no, usa la URL pub-…r2.dev de la sección Public Development URL."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso ajoute ce préfixe à chaque nom de fichier téléversé pour créer le lien de partage. Utilisez votre domaine personnalisé si vous en avez connecté un, sinon l'URL pub-…r2.dev de la section Public Development URL."
+            "value" : "Pasha ajoute ce préfixe à chaque nom de fichier téléversé pour créer le lien de partage. Utilisez votre domaine personnalisé si vous en avez connecté un, sinon l'URL pub-…r2.dev de la section Public Development URL."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso aggiunge questo prefisso al nome di ogni file caricato per creare il link di condivisione. Usa il tuo dominio personalizzato se ne hai collegato uno, altrimenti usa l'URL pub-…r2.dev dalla sezione Public Development URL."
+            "value" : "Pasha aggiunge questo prefisso al nome di ogni file caricato per creare il link di condivisione. Usa il tuo dominio personalizzato se ne hai collegato uno, altrimenti usa l'URL pub-…r2.dev dalla sezione Public Development URL."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso はアップロードされたファイル名の前にこれを付加して共有リンクを生成します。カスタムドメインを接続した場合はそれを、そうでなければ Public Development URL セクションの pub-…r2.dev URL を使用してください。"
+            "value" : "Pasha はアップロードされたファイル名の前にこれを付加して共有リンクを生成します。カスタムドメインを接続した場合はそれを、そうでなければ Public Development URL セクションの pub-…r2.dev URL を使用してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso는 업로드된 모든 파일 이름 앞에 이것을 붙여 공유 링크를 만듭니다. 사용자 지정 도메인을 연결한 경우 해당 도메인을, 그렇지 않으면 Public Development URL 섹션의 pub-…r2.dev URL을 사용하세요."
+            "value" : "Pasha는 업로드된 모든 파일 이름 앞에 이것을 붙여 공유 링크를 만듭니다. 사용자 지정 도메인을 연결한 경우 해당 도메인을, 그렇지 않으면 Public Development URL 섹션의 pub-…r2.dev URL을 사용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso adiciona isto antes de cada nome de arquivo enviado para montar o link de compartilhamento. Use seu domínio personalizado, se tiver conectado um; caso contrário, use o URL pub-…r2.dev da seção Public Development URL."
+            "value" : "O Pasha adiciona isto antes de cada nome de arquivo enviado para montar o link de compartilhamento. Use seu domínio personalizado, se tiver conectado um; caso contrário, use o URL pub-…r2.dev da seção Public Development URL."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso добавляет это значение перед именем каждого загруженного файла, чтобы получить ссылку для обмена. Используйте собственный домен, если вы его подключили, иначе — URL вида pub-…r2.dev из раздела Public Development URL."
+            "value" : "Pasha добавляет это значение перед именем каждого загруженного файла, чтобы получить ссылку для обмена. Используйте собственный домен, если вы его подключили, иначе — URL вида pub-…r2.dev из раздела Public Development URL."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 会把这段前缀加在每个上传文件名前面来生成分享链接。如果你连接了自定义域名就用那个，否则用 Public Development URL 章节里的 pub-…r2.dev URL。"
+            "value" : "Pasha 会把这段前缀加在每个上传文件名前面来生成分享链接。如果你连接了自定义域名就用那个，否则用 Public Development URL 章节里的 pub-…r2.dev URL。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 會將此前綴加在每個上傳的檔案名稱前面，以產生分享連結。如果你已連接自訂網域，請使用該網域；否則請使用 Public Development URL 區段中的 pub-…r2.dev URL。"
+            "value" : "Pasha 會將此前綴加在每個上傳的檔案名稱前面，以產生分享連結。如果你已連接自訂網域，請使用該網域；否則請使用 Public Development URL 區段中的 pub-…r2.dev URL。"
           }
         }
       }
@@ -9777,207 +9777,207 @@
         }
       }
     },
-    "Capso speaks the S3 protocol, so any S3-compatible bucket works. We recommend Cloudflare R2 — generous free tier and no egress fees." : {
+    "Pasha speaks the S3 protocol, so any S3-compatible bucket works. We recommend Cloudflare R2 — generous free tier and no egress fees." : {
       "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso spricht das S3-Protokoll, daher funktioniert jeder S3-kompatible Bucket. Wir empfehlen Cloudflare R2 – großzügige Gratisstufe und keine Egress-Gebühren."
+            "value" : "Pasha spricht das S3-Protokoll, daher funktioniert jeder S3-kompatible Bucket. Wir empfehlen Cloudflare R2 – großzügige Gratisstufe und keine Egress-Gebühren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso usa el protocolo S3, así que funciona con cualquier bucket compatible con S3. Recomendamos Cloudflare R2: plan gratuito generoso y sin tarifas de salida."
+            "value" : "Pasha usa el protocolo S3, así que funciona con cualquier bucket compatible con S3. Recomendamos Cloudflare R2: plan gratuito generoso y sin tarifas de salida."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso utilise le protocole S3 : tout bucket compatible S3 fonctionne. Nous recommandons Cloudflare R2 — une offre gratuite généreuse et aucuns frais de sortie."
+            "value" : "Pasha utilise le protocole S3 : tout bucket compatible S3 fonctionne. Nous recommandons Cloudflare R2 — une offre gratuite généreuse et aucuns frais de sortie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso usa il protocollo S3, quindi funziona con qualsiasi bucket compatibile S3. Consigliamo Cloudflare R2: piano gratuito generoso e nessun costo di egress."
+            "value" : "Pasha usa il protocollo S3, quindi funziona con qualsiasi bucket compatibile S3. Consigliamo Cloudflare R2: piano gratuito generoso e nessun costo di egress."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso は S3 プロトコルに対応しているため、S3 互換のバケットであれば利用できます。Cloudflare R2 を推奨します — 無料枠が充実しており、下り転送費もかかりません。"
+            "value" : "Pasha は S3 プロトコルに対応しているため、S3 互換のバケットであれば利用できます。Cloudflare R2 を推奨します — 無料枠が充実しており、下り転送費もかかりません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso는 S3 프로토콜을 지원하므로 S3 호환 버킷이라면 모두 사용할 수 있습니다. Cloudflare R2를 권장합니다 — 무료 용량이 넉넉하고 이그레스 요금이 없습니다."
+            "value" : "Pasha는 S3 프로토콜을 지원하므로 S3 호환 버킷이라면 모두 사용할 수 있습니다. Cloudflare R2를 권장합니다 — 무료 용량이 넉넉하고 이그레스 요금이 없습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso usa o protocolo S3, então qualquer bucket compatível com S3 funciona. Recomendamos o Cloudflare R2 — plano gratuito generoso e sem taxas de egress."
+            "value" : "O Pasha usa o protocolo S3, então qualquer bucket compatível com S3 funciona. Recomendamos o Cloudflare R2 — plano gratuito generoso e sem taxas de egress."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso поддерживает протокол S3, поэтому подойдет любой S3-совместимый бакет. Мы рекомендуем Cloudflare R2 — щедрый бесплатный тариф и без платы за исходящий трафик."
+            "value" : "Pasha поддерживает протокол S3, поэтому подойдет любой S3-совместимый бакет. Мы рекомендуем Cloudflare R2 — щедрый бесплатный тариф и без платы за исходящий трафик."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 支持 S3 协议，任何 S3 兼容的存储桶均可使用。推荐 Cloudflare R2 — 免费额度充足，且无出流量费用。"
+            "value" : "Pasha 支持 S3 协议，任何 S3 兼容的存储桶均可使用。推荐 Cloudflare R2 — 免费额度充足，且无出流量费用。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 使用 S3 通訊協定，因此任何相容 S3 的儲存貯體皆可使用。我們推薦 Cloudflare R2 — 免費額度充足，且無輸出流量費用。"
+            "value" : "Pasha 使用 S3 通訊協定，因此任何相容 S3 的儲存貯體皆可使用。我們推薦 Cloudflare R2 — 免費額度充足，且無輸出流量費用。"
           }
         }
       }
     },
-    "Capso uploads to **your own cloud storage** — never our servers. You bring the bucket, you own the files, you keep the bill. We just hand you the share link." : {
+    "Pasha uploads to **your own cloud storage** — never our servers. You bring the bucket, you own the files, you keep the bill. We just hand you the share link." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso lädt in **deinen eigenen Cloud-Speicher** hoch – niemals auf unsere Server. Du stellst den Bucket, dir gehören die Dateien, du trägst die Kosten. Wir liefern dir nur den Link zum Teilen."
+            "value" : "Pasha lädt in **deinen eigenen Cloud-Speicher** hoch – niemals auf unsere Server. Du stellst den Bucket, dir gehören die Dateien, du trägst die Kosten. Wir liefern dir nur den Link zum Teilen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso sube los archivos a **tu propio almacenamiento en la nube**, nunca a nuestros servidores. Tú pones el bucket, los archivos son tuyos y tú pagas la factura. Nosotros solo te damos el enlace para compartir."
+            "value" : "Pasha sube los archivos a **tu propio almacenamiento en la nube**, nunca a nuestros servidores. Tú pones el bucket, los archivos son tuyos y tú pagas la factura. Nosotros solo te damos el enlace para compartir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso téléverse vers **votre propre stockage cloud** — jamais vers nos serveurs. Vous fournissez le bucket, les fichiers vous appartiennent et vous gardez la maîtrise des coûts. Nous vous donnons simplement le lien de partage."
+            "value" : "Pasha téléverse vers **votre propre stockage cloud** — jamais vers nos serveurs. Vous fournissez le bucket, les fichiers vous appartiennent et vous gardez la maîtrise des coûts. Nous vous donnons simplement le lien de partage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso carica i file sul **tuo spazio di archiviazione cloud**, mai sui nostri server. Il bucket è tuo, i file sono tuoi, la fattura è tua. Noi ti diamo solo il link di condivisione."
+            "value" : "Pasha carica i file sul **tuo spazio di archiviazione cloud**, mai sui nostri server. Il bucket è tuo, i file sono tuoi, la fattura è tua. Noi ti diamo solo il link di condivisione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso はファイルを**あなた自身のクラウドストレージ**にアップロードします — 当社のサーバーには送りません。バケットはあなたのもの、ファイルもあなたのもの、料金もあなた負担。私たちは共有リンクをお渡しするだけです。"
+            "value" : "Pasha はファイルを**あなた自身のクラウドストレージ**にアップロードします — 当社のサーバーには送りません。バケットはあなたのもの、ファイルもあなたのもの、料金もあなた負担。私たちは共有リンクをお渡しするだけです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso는 파일을 **내 클라우드 스토리지**에 업로드합니다 — 저희 서버에는 절대 저장되지 않습니다. 버킷은 내 것, 파일도 내 것, 비용도 내가 냅니다. 저희는 공유 링크만 전달합니다."
+            "value" : "Pasha는 파일을 **내 클라우드 스토리지**에 업로드합니다 — 저희 서버에는 절대 저장되지 않습니다. 버킷은 내 것, 파일도 내 것, 비용도 내가 냅니다. 저희는 공유 링크만 전달합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso envia para **o seu próprio armazenamento na nuvem** — nunca para nossos servidores. O bucket é seu, os arquivos são seus e a conta também. Nós só entregamos o link de compartilhamento."
+            "value" : "O Pasha envia para **o seu próprio armazenamento na nuvem** — nunca para nossos servidores. O bucket é seu, os arquivos são seus e a conta também. Nós só entregamos o link de compartilhamento."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso загружает файлы в **ваше собственное облачное хранилище** — никогда на наши серверы. Бакет ваш, файлы ваши, счета тоже ваши. Мы лишь даем вам ссылку для обмена."
+            "value" : "Pasha загружает файлы в **ваше собственное облачное хранилище** — никогда на наши серверы. Бакет ваш, файлы ваши, счета тоже ваши. Мы лишь даем вам ссылку для обмена."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso **kendi bulut depolama alanınıza** yükler, bizim sunucularımıza asla. Kovayı siz getirirsiniz, dosyalar sizindir, faturayı da siz ödersiniz. Biz yalnızca size paylaşım bağlantısını veririz."
+            "value" : "Pasha **kendi bulut depolama alanınıza** yükler, bizim sunucularımıza asla. Kovayı siz getirirsiniz, dosyalar sizindir, faturayı da siz ödersiniz. Biz yalnızca size paylaşım bağlantısını veririz."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 将文件上传到**您自己的云存储** — 从不经过我们的服务器。存储桶是您的，文件是您的，费用也由您支付。我们只是把分享链接交到您手中。"
+            "value" : "Pasha 将文件上传到**您自己的云存储** — 从不经过我们的服务器。存储桶是您的，文件是您的，费用也由您支付。我们只是把分享链接交到您手中。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso 會上傳到**你自己的雲端儲存空間** — 絕不經過我們的伺服器。儲存貯體由你提供，檔案歸你所有，費用由你負擔。我們只負責把分享連結交給你。"
+            "value" : "Pasha 會上傳到**你自己的雲端儲存空間** — 絕不經過我們的伺服器。儲存貯體由你提供，檔案歸你所有，費用由你負擔。我們只負責把分享連結交給你。"
           }
         }
       }
     },
-    "Capso uses this HTTPS prefix to build the share link after upload. Use your public bucket URL, custom domain, or CDN URL." : {
+    "Pasha uses this HTTPS prefix to build the share link after upload. Use your public bucket URL, custom domain, or CDN URL." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso erstellt mit diesem HTTPS-Präfix nach dem Upload den Freigabelink. Verwende deine öffentliche Bucket-URL, eine eigene Domain oder eine CDN-URL."
+            "value" : "Pasha erstellt mit diesem HTTPS-Präfix nach dem Upload den Freigabelink. Verwende deine öffentliche Bucket-URL, eine eigene Domain oder eine CDN-URL."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso usa este prefijo HTTPS para crear el enlace para compartir tras la subida. Usa la URL pública de tu bucket, un dominio personalizado o la URL de tu CDN."
+            "value" : "Pasha usa este prefijo HTTPS para crear el enlace para compartir tras la subida. Usa la URL pública de tu bucket, un dominio personalizado o la URL de tu CDN."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso utilise ce préfixe HTTPS pour créer le lien de partage après le téléversement. Utilisez l'URL publique de votre bucket, un domaine personnalisé ou une URL de CDN."
+            "value" : "Pasha utilise ce préfixe HTTPS pour créer le lien de partage après le téléversement. Utilisez l'URL publique de votre bucket, un domaine personnalisé ou une URL de CDN."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso usa questo prefisso HTTPS per creare il link di condivisione dopo il caricamento. Usa l'URL pubblico del bucket, un dominio personalizzato o l'URL della CDN."
+            "value" : "Pasha usa questo prefisso HTTPS per creare il link di condivisione dopo il caricamento. Usa l'URL pubblico del bucket, un dominio personalizzato o l'URL della CDN."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso はアップロード後、この HTTPS プレフィックスを使って共有リンクを作成します。公開バケット URL、カスタムドメイン、または CDN URL を使用してください。"
+            "value" : "Pasha はアップロード後、この HTTPS プレフィックスを使って共有リンクを作成します。公開バケット URL、カスタムドメイン、または CDN URL を使用してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso는 업로드 후 이 HTTPS 접두사로 공유 링크를 만듭니다. 공개 버킷 URL, 사용자 지정 도메인 또는 CDN URL을 사용하세요."
+            "value" : "Pasha는 업로드 후 이 HTTPS 접두사로 공유 링크를 만듭니다. 공개 버킷 URL, 사용자 지정 도메인 또는 CDN URL을 사용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Capso usa este prefixo HTTPS para montar o link de compartilhamento após o envio. Use o URL público do bucket, um domínio personalizado ou um URL de CDN."
+            "value" : "O Pasha usa este prefixo HTTPS para montar o link de compartilhamento após o envio. Use o URL público do bucket, um domínio personalizado ou um URL de CDN."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso использует этот HTTPS-префикс, чтобы сформировать ссылку после загрузки. Укажите публичный URL бакета, собственный домен или URL CDN."
+            "value" : "Pasha использует этот HTTPS-префикс, чтобы сформировать ссылку после загрузки. Укажите публичный URL бакета, собственный домен или URL CDN."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso, yükleme sonrasında paylaşım bağlantısını oluşturmak için bu HTTPS önekini kullanır. Herkese açık kova URL'nizi, özel alan adınızı veya CDN URL'nizi kullanın."
+            "value" : "Pasha, yükleme sonrasında paylaşım bağlantısını oluşturmak için bu HTTPS önekini kullanır. Herkese açık kova URL'nizi, özel alan adınızı veya CDN URL'nizi kullanın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上传后，Capso 会使用此 HTTPS 前缀生成分享链接。请使用存储桶的公开 URL、自定义域名或 CDN URL。"
+            "value" : "上传后，Pasha 会使用此 HTTPS 前缀生成分享链接。请使用存储桶的公开 URL、自定义域名或 CDN URL。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上傳後，Capso 會使用此 HTTPS 前綴產生分享連結。請使用儲存貯體的公開 URL、自訂網域或 CDN URL。"
+            "value" : "上傳後，Pasha 會使用此 HTTPS 前綴產生分享連結。請使用儲存貯體的公開 URL、自訂網域或 CDN URL。"
           }
         }
       }
@@ -11874,72 +11874,72 @@
         }
       }
     },
-    "Choose where Capso uploads screenshots. Files stay in your own storage account and Capso copies the public share link." : {
+    "Choose where Pasha uploads screenshots. Files stay in your own storage account and Pasha copies the public share link." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle, wohin Capso Bildschirmfotos hochlädt. Die Dateien bleiben in deinem eigenen Speicherkonto und Capso kopiert den öffentlichen Freigabelink."
+            "value" : "Wähle, wohin Pasha Bildschirmfotos hochlädt. Die Dateien bleiben in deinem eigenen Speicherkonto und Pasha kopiert den öffentlichen Freigabelink."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige dónde sube Capso las capturas. Los archivos se quedan en tu propia cuenta de almacenamiento y Capso copia el enlace público para compartir."
+            "value" : "Elige dónde sube Pasha las capturas. Los archivos se quedan en tu propia cuenta de almacenamiento y Pasha copia el enlace público para compartir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez où Capso téléverse les captures d'écran. Les fichiers restent dans votre propre compte de stockage et Capso copie le lien de partage public."
+            "value" : "Choisissez où Pasha téléverse les captures d'écran. Les fichiers restent dans votre propre compte de stockage et Pasha copie le lien de partage public."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegli dove Capso carica le istantanee. I file restano nel tuo account di archiviazione e Capso copia il link pubblico di condivisione."
+            "value" : "Scegli dove Pasha carica le istantanee. I file restano nel tuo account di archiviazione e Pasha copia il link pubblico di condivisione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso がスクリーンショットをアップロードする先を選択します。ファイルはご自身のストレージアカウントに保存され、Capso は公開共有リンクをコピーします。"
+            "value" : "Pasha がスクリーンショットをアップロードする先を選択します。ファイルはご自身のストレージアカウントに保存され、Pasha は公開共有リンクをコピーします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso가 스크린샷을 업로드할 위치를 선택하세요. 파일은 사용자의 스토리지 계정에 보관되며 Capso는 공개 공유 링크를 복사합니다."
+            "value" : "Pasha가 스크린샷을 업로드할 위치를 선택하세요. 파일은 사용자의 스토리지 계정에 보관되며 Pasha는 공개 공유 링크를 복사합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha para onde o Capso envia as capturas de tela. Os arquivos ficam na sua própria conta de armazenamento e o Capso copia o link público de compartilhamento."
+            "value" : "Escolha para onde o Pasha envia as capturas de tela. Os arquivos ficam na sua própria conta de armazenamento e o Pasha copia o link público de compartilhamento."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выберите, куда Capso будет загружать снимки экрана. Файлы хранятся в вашем собственном хранилище, а Capso копирует публичную ссылку."
+            "value" : "Выберите, куда Pasha будет загружать снимки экрана. Файлы хранятся в вашем собственном хранилище, а Pasha копирует публичную ссылку."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso'nun ekran görüntülerini nereye yükleyeceğini seçin. Dosyalar kendi depolama hesabınızda kalır ve Capso herkese açık paylaşım bağlantısını kopyalar."
+            "value" : "Pasha'nun ekran görüntülerini nereye yükleyeceğini seçin. Dosyalar kendi depolama hesabınızda kalır ve Pasha herkese açık paylaşım bağlantısını kopyalar."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择 Capso 上传截图的位置。文件保存在你自己的存储账户中，Capso 会复制公开分享链接。"
+            "value" : "选择 Pasha 上传截图的位置。文件保存在你自己的存储账户中，Pasha 会复制公开分享链接。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選擇 Capso 上傳截圖的位置。檔案會保留在你自己的儲存空間帳號中，Capso 會拷貝公開分享連結。"
+            "value" : "選擇 Pasha 上傳截圖的位置。檔案會保留在你自己的儲存空間帳號中，Pasha 會拷貝公開分享連結。"
           }
         }
       }
@@ -25269,72 +25269,72 @@
         }
       }
     },
-    "Files live in your account. Cancel Capso, keep your screenshots." : {
+    "Files live in your account. Cancel Pasha, keep your screenshots." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Dateien liegen in deinem Account. Kündige Capso, behalte deine Bildschirmfotos."
+            "value" : "Die Dateien liegen in deinem Account. Kündige Pasha, behalte deine Bildschirmfotos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los archivos están en tu cuenta. Aunque dejes Capso, conservas tus capturas."
+            "value" : "Los archivos están en tu cuenta. Aunque dejes Pasha, conservas tus capturas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les fichiers restent dans votre compte. Arrêtez d'utiliser Capso, gardez vos captures d'écran."
+            "value" : "Les fichiers restent dans votre compte. Arrêtez d'utiliser Pasha, gardez vos captures d'écran."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I file restano nel tuo account. Anche se smetti di usare Capso, le istantanee restano tue."
+            "value" : "I file restano nel tuo account. Anche se smetti di usare Pasha, le istantanee restano tue."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ファイルはあなたのアカウントに保存されます。Capso を解約しても、スクリーンショットはそのまま残ります。"
+            "value" : "ファイルはあなたのアカウントに保存されます。Pasha を解約しても、スクリーンショットはそのまま残ります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "파일은 내 계정에 저장됩니다. Capso를 취소해도 스크린샷은 그대로 유지됩니다."
+            "value" : "파일은 내 계정에 저장됩니다. Pasha를 취소해도 스크린샷은 그대로 유지됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os arquivos ficam na sua conta. Deixe de usar o Capso e mantenha suas capturas de tela."
+            "value" : "Os arquivos ficam na sua conta. Deixe de usar o Pasha e mantenha suas capturas de tela."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Файлы хранятся в вашей учетной записи. Откажетесь от Capso — снимки останутся у вас."
+            "value" : "Файлы хранятся в вашей учетной записи. Откажетесь от Pasha — снимки останутся у вас."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dosyalar sizin hesabınızda durur. Capso'yu bırakın, ekran görüntüleriniz sizde kalsın."
+            "value" : "Dosyalar sizin hesabınızda durur. Pasha'yu bırakın, ekran görüntüleriniz sizde kalsın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件保存在您的账户中。取消 Capso 订阅，截图依然保留。"
+            "value" : "文件保存在您的账户中。取消 Pasha 订阅，截图依然保留。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案存放在你的帳號中。即使不再使用 Capso，截圖依然保留。"
+            "value" : "檔案存放在你的帳號中。即使不再使用 Pasha，截圖依然保留。"
           }
         }
       }
@@ -30275,72 +30275,72 @@
         }
       }
     },
-    "It sent this command:\n%@\n\nAllow other apps to start captures and recordings with Capso? You can change this later in Settings → General." : {
+    "It sent this command:\n%@\n\nAllow other apps to start captures and recordings with Pasha? You can change this later in Settings → General." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie hat diesen Befehl gesendet:\n%@\n\nAnderen Apps erlauben, mit Capso Aufnahmen und Aufzeichnungen zu starten? Du kannst das später unter Einstellungen → Allgemein ändern."
+            "value" : "Sie hat diesen Befehl gesendet:\n%@\n\nAnderen Apps erlauben, mit Pasha Aufnahmen und Aufzeichnungen zu starten? Du kannst das später unter Einstellungen → Allgemein ändern."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ha enviado este comando:\n%@\n\n¿Permitir que otras apps inicien capturas y grabaciones con Capso? Puedes cambiarlo más tarde en Ajustes → General."
+            "value" : "Ha enviado este comando:\n%@\n\n¿Permitir que otras apps inicien capturas y grabaciones con Pasha? Puedes cambiarlo más tarde en Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elle a envoyé cette commande :\n%@\n\nAutoriser d'autres apps à lancer des captures et des enregistrements avec Capso ? Vous pourrez modifier ce choix plus tard dans Réglages → Général."
+            "value" : "Elle a envoyé cette commande :\n%@\n\nAutoriser d'autres apps à lancer des captures et des enregistrements avec Pasha ? Vous pourrez modifier ce choix plus tard dans Réglages → Général."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ha inviato questo comando:\n%@\n\nConsentire ad altre app di avviare catture e registrazioni con Capso? Puoi modificarlo in seguito in Impostazioni → Generali."
+            "value" : "Ha inviato questo comando:\n%@\n\nConsentire ad altre app di avviare catture e registrazioni con Pasha? Puoi modificarlo in seguito in Impostazioni → Generali."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次のコマンドが送信されました:\n%@\n\n他のアプリが Capso でキャプチャや録画を開始することを許可しますか？この設定は後で 設定 → 一般 で変更できます。"
+            "value" : "次のコマンドが送信されました:\n%@\n\n他のアプリが Pasha でキャプチャや録画を開始することを許可しますか？この設定は後で 設定 → 一般 で変更できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다음 명령을 보냈습니다:\n%@\n\n다른 앱이 Capso로 캡처 및 녹화를 시작하도록 허용하시겠습니까? 나중에 설정 → 일반에서 변경할 수 있습니다."
+            "value" : "다음 명령을 보냈습니다:\n%@\n\n다른 앱이 Pasha로 캡처 및 녹화를 시작하도록 허용하시겠습니까? 나중에 설정 → 일반에서 변경할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ele enviou este comando:\n%@\n\nPermitir que outros apps iniciem capturas e gravações com o Capso? Você pode alterar isso depois em Ajustes → Geral."
+            "value" : "Ele enviou este comando:\n%@\n\nPermitir que outros apps iniciem capturas e gravações com o Pasha? Você pode alterar isso depois em Ajustes → Geral."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Оно отправило эту команду:\n%@\n\nРазрешить другим приложениям запускать снимки и записи с помощью Capso? Это можно изменить позже в разделе Настройки → Основные."
+            "value" : "Оно отправило эту команду:\n%@\n\nРазрешить другим приложениям запускать снимки и записи с помощью Pasha? Это можно изменить позже в разделе Настройки → Основные."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şu komutu gönderdi:\n%@\n\nDiğer uygulamaların Capso ile yakalama ve kayıt başlatmasına izin verilsin mi? Bunu daha sonra Ayarlar → Genel bölümünden değiştirebilirsiniz."
+            "value" : "Şu komutu gönderdi:\n%@\n\nDiğer uygulamaların Pasha ile yakalama ve kayıt başlatmasına izin verilsin mi? Bunu daha sonra Ayarlar → Genel bölümünden değiştirebilirsiniz."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它发送了以下命令：\n%@\n\n允许其他 App 通过 Capso 开始截图和录制吗？你之后可以在“设置” → “通用”中更改。"
+            "value" : "它发送了以下命令：\n%@\n\n允许其他 App 通过 Pasha 开始截图和录制吗？你之后可以在“设置” → “通用”中更改。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它傳送了以下指令：\n%@\n\n要允許其他 App 透過 Capso 開始擷取和錄製嗎？你之後可以在「設定」→「一般」中更改。"
+            "value" : "它傳送了以下指令：\n%@\n\n要允許其他 App 透過 Pasha 開始擷取和錄製嗎？你之後可以在「設定」→「一般」中更改。"
           }
         }
       }
@@ -32220,72 +32220,72 @@
         }
       }
     },
-    "macOS still uses ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots. To use them for Capso, turn off the shortcuts under Keyboard Shortcuts → Screenshots." : {
+    "macOS still uses ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots. To use them for Pasha, turn off the shortcuts under Keyboard Shortcuts → Screenshots." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS verwendet ⇧⌘3, ⇧⌘4 und ⇧⌘5 noch für eigene Bildschirmfotos. Um sie für Capso zu nutzen, deaktiviere die Kurzbefehle unter Tastaturkurzbefehle → Bildschirmfotos."
+            "value" : "macOS verwendet ⇧⌘3, ⇧⌘4 und ⇧⌘5 noch für eigene Bildschirmfotos. Um sie für Pasha zu nutzen, deaktiviere die Kurzbefehle unter Tastaturkurzbefehle → Bildschirmfotos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS sigue usando ⇧⌘3, ⇧⌘4 y ⇧⌘5 para sus propias capturas. Para usarlos con Capso, desactiva esos atajos en Funciones rápidas de teclado → Capturas de pantalla."
+            "value" : "macOS sigue usando ⇧⌘3, ⇧⌘4 y ⇧⌘5 para sus propias capturas. Para usarlos con Pasha, desactiva esos atajos en Funciones rápidas de teclado → Capturas de pantalla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS utilise toujours ⇧⌘3, ⇧⌘4 et ⇧⌘5 pour ses propres captures d'écran. Pour les utiliser avec Capso, désactivez les raccourcis dans Raccourcis clavier → Captures d'écran."
+            "value" : "macOS utilise toujours ⇧⌘3, ⇧⌘4 et ⇧⌘5 pour ses propres captures d'écran. Pour les utiliser avec Pasha, désactivez les raccourcis dans Raccourcis clavier → Captures d'écran."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS usa ancora ⇧⌘3, ⇧⌘4 e ⇧⌘5 per le proprie istantanee. Per usarle con Capso, disattiva le abbreviazioni in Abbreviazioni da tastiera → Istantanee schermo."
+            "value" : "macOS usa ancora ⇧⌘3, ⇧⌘4 e ⇧⌘5 per le proprie istantanee. Per usarle con Pasha, disattiva le abbreviazioni in Abbreviazioni da tastiera → Istantanee schermo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS はまだ ⇧⌘3、⇧⌘4、⇧⌘5 を自身のスクリーンショットに使用しています。Capso で使うには、キーボードショートカット → スクリーンショット でこれらのショートカットをオフにしてください。"
+            "value" : "macOS はまだ ⇧⌘3、⇧⌘4、⇧⌘5 を自身のスクリーンショットに使用しています。Pasha で使うには、キーボードショートカット → スクリーンショット でこれらのショートカットをオフにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS가 아직 ⇧⌘3, ⇧⌘4, ⇧⌘5를 자체 스크린샷에 사용하고 있습니다. Capso에서 사용하려면 키보드 단축키 → 스크린샷에서 해당 단축키를 끄세요."
+            "value" : "macOS가 아직 ⇧⌘3, ⇧⌘4, ⇧⌘5를 자체 스크린샷에 사용하고 있습니다. Pasha에서 사용하려면 키보드 단축키 → 스크린샷에서 해당 단축키를 끄세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O macOS ainda usa ⇧⌘3, ⇧⌘4 e ⇧⌘5 para as próprias capturas de tela. Para usá-los no Capso, desative os atalhos em Atalhos de Teclado → Capturas de Tela."
+            "value" : "O macOS ainda usa ⇧⌘3, ⇧⌘4 e ⇧⌘5 para as próprias capturas de tela. Para usá-los no Pasha, desative os atalhos em Atalhos de Teclado → Capturas de Tela."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS по-прежнему использует ⇧⌘3, ⇧⌘4 и ⇧⌘5 для собственных снимков экрана. Чтобы назначить их Capso, отключите эти сочетания в разделе Сочетания клавиш → Снимки экрана."
+            "value" : "macOS по-прежнему использует ⇧⌘3, ⇧⌘4 и ⇧⌘5 для собственных снимков экрана. Чтобы назначить их Pasha, отключите эти сочетания в разделе Сочетания клавиш → Снимки экрана."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS kendi ekran görüntüleri için hâlâ ⇧⌘3, ⇧⌘4 ve ⇧⌘5 kullanıyor. Bunları Capso için kullanmak üzere Klavye Kısayolları → Ekran Görüntüleri altındaki kısayolları kapatın."
+            "value" : "macOS kendi ekran görüntüleri için hâlâ ⇧⌘3, ⇧⌘4 ve ⇧⌘5 kullanıyor. Bunları Pasha için kullanmak üzere Klavye Kısayolları → Ekran Görüntüleri altındaki kısayolları kapatın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 仍在使用 ⇧⌘3、⇧⌘4 和 ⇧⌘5 进行系统截图。若要将它们用于 Capso，请在“键盘快捷键” → “截屏”中关闭这些快捷键。"
+            "value" : "macOS 仍在使用 ⇧⌘3、⇧⌘4 和 ⇧⌘5 进行系统截图。若要将它们用于 Pasha，请在“键盘快捷键” → “截屏”中关闭这些快捷键。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 仍在使用 ⇧⌘3、⇧⌘4 和 ⇧⌘5 進行系統截圖。若要將它們用於 Capso，請在「鍵盤快速鍵」→「截圖」中關閉這些快速鍵。"
+            "value" : "macOS 仍在使用 ⇧⌘3、⇧⌘4 和 ⇧⌘5 進行系統截圖。若要將它們用於 Pasha，請在「鍵盤快速鍵」→「截圖」中關閉這些快速鍵。"
           }
         }
       }
@@ -53440,72 +53440,72 @@
         }
       }
     },
-    "The macOS screenshot shortcuts are off. Capso can take them over: ⇧⌘3 Capture Fullscreen, ⇧⌘4 Capture Area, ⇧⌘5 All-in-One." : {
+    "The macOS screenshot shortcuts are off. Pasha can take them over: ⇧⌘3 Capture Fullscreen, ⇧⌘4 Capture Area, ⇧⌘5 All-in-One." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Bildschirmfoto-Kurzbefehle von macOS sind deaktiviert. Capso kann sie übernehmen: ⇧⌘3 Vollbild aufnehmen, ⇧⌘4 Bereich aufnehmen, ⇧⌘5 Alles in einem."
+            "value" : "Die Bildschirmfoto-Kurzbefehle von macOS sind deaktiviert. Pasha kann sie übernehmen: ⇧⌘3 Vollbild aufnehmen, ⇧⌘4 Bereich aufnehmen, ⇧⌘5 Alles in einem."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los atajos de captura de macOS están desactivados. Capso puede usarlos: ⇧⌘3 Capturar pantalla completa, ⇧⌘4 Capturar área, ⇧⌘5 Todo en uno."
+            "value" : "Los atajos de captura de macOS están desactivados. Pasha puede usarlos: ⇧⌘3 Capturar pantalla completa, ⇧⌘4 Capturar área, ⇧⌘5 Todo en uno."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les raccourcis de capture d'écran de macOS sont désactivés. Capso peut les reprendre : ⇧⌘3 Capturer l'écran entier, ⇧⌘4 Capturer une zone, ⇧⌘5 Tout-en-un."
+            "value" : "Les raccourcis de capture d'écran de macOS sont désactivés. Pasha peut les reprendre : ⇧⌘3 Capturer l'écran entier, ⇧⌘4 Capturer une zone, ⇧⌘5 Tout-en-un."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le abbreviazioni per le istantanee di macOS sono disattivate. Capso può usarle: ⇧⌘3 Cattura schermo intero, ⇧⌘4 Cattura area, ⇧⌘5 Tutto in uno."
+            "value" : "Le abbreviazioni per le istantanee di macOS sono disattivate. Pasha può usarle: ⇧⌘3 Cattura schermo intero, ⇧⌘4 Cattura area, ⇧⌘5 Tutto in uno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS のスクリーンショットショートカットはオフです。Capso で引き継げます: ⇧⌘3 フルスクリーンをキャプチャ、⇧⌘4 エリアをキャプチャ、⇧⌘5 オールインワン。"
+            "value" : "macOS のスクリーンショットショートカットはオフです。Pasha で引き継げます: ⇧⌘3 フルスクリーンをキャプチャ、⇧⌘4 エリアをキャプチャ、⇧⌘5 オールインワン。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 스크린샷 단축키가 꺼져 있습니다. Capso가 대신 사용할 수 있습니다: ⇧⌘3 전체 화면 캡처, ⇧⌘4 영역 캡처, ⇧⌘5 올인원."
+            "value" : "macOS 스크린샷 단축키가 꺼져 있습니다. Pasha가 대신 사용할 수 있습니다: ⇧⌘3 전체 화면 캡처, ⇧⌘4 영역 캡처, ⇧⌘5 올인원."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os atalhos de captura de tela do macOS estão desativados. O Capso pode assumi-los: ⇧⌘3 Capturar Tela Inteira, ⇧⌘4 Capturar Área, ⇧⌘5 Tudo em Um."
+            "value" : "Os atalhos de captura de tela do macOS estão desativados. O Pasha pode assumi-los: ⇧⌘3 Capturar Tela Inteira, ⇧⌘4 Capturar Área, ⇧⌘5 Tudo em Um."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сочетания клавиш macOS для снимков экрана отключены. Capso может взять их на себя: ⇧⌘3 — Снять весь экран, ⇧⌘4 — Снять область, ⇧⌘5 — Все в одном."
+            "value" : "Сочетания клавиш macOS для снимков экрана отключены. Pasha может взять их на себя: ⇧⌘3 — Снять весь экран, ⇧⌘4 — Снять область, ⇧⌘5 — Все в одном."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS ekran görüntüsü kısayolları kapalı. Capso bunları devralabilir: ⇧⌘3 Tam Ekranı Yakala, ⇧⌘4 Alanı Yakala, ⇧⌘5 Hepsi Bir Arada."
+            "value" : "macOS ekran görüntüsü kısayolları kapalı. Pasha bunları devralabilir: ⇧⌘3 Tam Ekranı Yakala, ⇧⌘4 Alanı Yakala, ⇧⌘5 Hepsi Bir Arada."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 截屏快捷键已关闭。Capso 可以接管它们：⇧⌘3 截取全屏、⇧⌘4 截取区域、⇧⌘5 全能截图。"
+            "value" : "macOS 截屏快捷键已关闭。Pasha 可以接管它们：⇧⌘3 截取全屏、⇧⌘4 截取区域、⇧⌘5 全能截图。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 截圖快速鍵已關閉。Capso 可以接管它們：⇧⌘3 擷取全螢幕、⇧⌘4 擷取區域、⇧⌘5 全能擷取。"
+            "value" : "macOS 截圖快速鍵已關閉。Pasha 可以接管它們：⇧⌘3 擷取全螢幕、⇧⌘4 擷取區域、⇧⌘5 全能擷取。"
           }
         }
       }
@@ -54555,72 +54555,72 @@
         }
       }
     },
-    "To show key presses while recording, enable Capso in System Settings > Privacy & Security > Input Monitoring, then start recording again." : {
+    "To show key presses while recording, enable Pasha in System Settings > Privacy & Security > Input Monitoring, then start recording again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um Tastenanschläge beim Aufzeichnen anzuzeigen, aktiviere Capso unter Systemeinstellungen > Datenschutz & Sicherheit > Eingabeüberwachung und starte die Aufzeichnung erneut."
+            "value" : "Um Tastenanschläge beim Aufzeichnen anzuzeigen, aktiviere Pasha unter Systemeinstellungen > Datenschutz & Sicherheit > Eingabeüberwachung und starte die Aufzeichnung erneut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para mostrar las pulsaciones de teclas al grabar, activa Capso en Ajustes del Sistema > Privacidad y seguridad > Monitorización de entrada y vuelve a iniciar la grabación."
+            "value" : "Para mostrar las pulsaciones de teclas al grabar, activa Pasha en Ajustes del Sistema > Privacidad y seguridad > Monitorización de entrada y vuelve a iniciar la grabación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour afficher les touches pressées pendant l'enregistrement, activez Capso dans Réglages Système > Confidentialité et sécurité > Surveillance de l'entrée, puis relancez l'enregistrement."
+            "value" : "Pour afficher les touches pressées pendant l'enregistrement, activez Pasha dans Réglages Système > Confidentialité et sécurité > Surveillance de l'entrée, puis relancez l'enregistrement."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per mostrare i tasti premuti durante la registrazione, attiva Capso in Impostazioni di Sistema > Privacy e sicurezza > Monitoraggio input, poi avvia di nuovo la registrazione."
+            "value" : "Per mostrare i tasti premuti durante la registrazione, attiva Pasha in Impostazioni di Sistema > Privacy e sicurezza > Monitoraggio input, poi avvia di nuovo la registrazione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画中にキー入力を表示するには、システム設定 > プライバシーとセキュリティ > 入力監視 で Capso を有効にしてから、録画をやり直してください。"
+            "value" : "録画中にキー入力を表示するには、システム設定 > プライバシーとセキュリティ > 入力監視 で Pasha を有効にしてから、録画をやり直してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "녹화 중 키 입력을 표시하려면 시스템 설정 > 개인정보 보호 및 보안 > 입력 모니터링에서 Capso를 활성화한 후 녹화를 다시 시작하세요."
+            "value" : "녹화 중 키 입력을 표시하려면 시스템 설정 > 개인정보 보호 및 보안 > 입력 모니터링에서 Pasha를 활성화한 후 녹화를 다시 시작하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para mostrar as teclas pressionadas durante a gravação, ative o Capso em Ajustes do Sistema > Privacidade e Segurança > Monitoramento de Entrada e inicie a gravação novamente."
+            "value" : "Para mostrar as teclas pressionadas durante a gravação, ative o Pasha em Ajustes do Sistema > Privacidade e Segurança > Monitoramento de Entrada e inicie a gravação novamente."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чтобы показывать нажатия клавиш во время записи, включите Capso в разделе Системные настройки > Конфиденциальность и безопасность > Мониторинг ввода, затем снова начните запись."
+            "value" : "Чтобы показывать нажатия клавиш во время записи, включите Pasha в разделе Системные настройки > Конфиденциальность и безопасность > Мониторинг ввода, затем снова начните запись."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kayıt sırasında tuş basışlarını göstermek için Sistem Ayarları > Gizlilik ve Güvenlik > Giriş İzleme bölümünden Capso'yu etkinleştirin, sonra kayda yeniden başlayın."
+            "value" : "Kayıt sırasında tuş basışlarını göstermek için Sistem Ayarları > Gizlilik ve Güvenlik > Giriş İzleme bölümünden Pasha'yu etkinleştirin, sonra kayda yeniden başlayın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若要在录制时显示按键，请在“系统设置” > “隐私与安全性” > “输入监控”中启用 Capso，然后重新开始录制。"
+            "value" : "若要在录制时显示按键，请在“系统设置” > “隐私与安全性” > “输入监控”中启用 Pasha，然后重新开始录制。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若要在錄製時顯示按鍵，請在「系統設定」>「隱私權與安全性」>「輸入監控」中啟用 Capso，然後重新開始錄製。"
+            "value" : "若要在錄製時顯示按鍵，請在「系統設定」>「隱私權與安全性」>「輸入監控」中啟用 Pasha，然後重新開始錄製。"
           }
         }
       }
@@ -55045,72 +55045,72 @@
         }
       }
     },
-    "Translate text from any screenshot without leaving Capso" : {
+    "Translate text from any screenshot without leaving Pasha" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text aus jedem Bildschirmfoto übersetzen, ohne Capso zu verlassen"
+            "value" : "Text aus jedem Bildschirmfoto übersetzen, ohne Pasha zu verlassen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduce el texto de cualquier captura sin salir de Capso"
+            "value" : "Traduce el texto de cualquier captura sin salir de Pasha"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduisez le texte de n'importe quelle capture d'écran sans quitter Capso"
+            "value" : "Traduisez le texte de n'importe quelle capture d'écran sans quitter Pasha"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduci il testo di qualsiasi istantanea senza uscire da Capso"
+            "value" : "Traduci il testo di qualsiasi istantanea senza uscire da Pasha"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso から離れずに任意のスクリーンショットのテキストを翻訳"
+            "value" : "Pasha から離れずに任意のスクリーンショットのテキストを翻訳"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso를 떠나지 않고 모든 스크린샷의 텍스트 번역"
+            "value" : "Pasha를 떠나지 않고 모든 스크린샷의 텍스트 번역"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduza o texto de qualquer captura de tela sem sair do Capso"
+            "value" : "Traduza o texto de qualquer captura de tela sem sair do Pasha"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Переводите текст с любого снимка экрана, не выходя из Capso"
+            "value" : "Переводите текст с любого снимка экрана, не выходя из Pasha"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso'dan çıkmadan herhangi bir ekran görüntüsündeki metni çevirin"
+            "value" : "Pasha'dan çıkmadan herhangi bir ekran görüntüsündeki metni çevirin"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无需离开 Capso 即可翻译任何截图中的文字"
+            "value" : "无需离开 Pasha 即可翻译任何截图中的文字"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不必離開 Capso，即可翻譯任何截圖中的文字"
+            "value" : "不必離開 Pasha，即可翻譯任何截圖中的文字"
           }
         }
       }
@@ -55670,72 +55670,72 @@
         }
       }
     },
-    "Trigger Capso actions from Raycast, Alfred, Shortcuts, or shell scripts." : {
+    "Trigger Pasha actions from Raycast, Alfred, Shortcuts, or shell scripts." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso-Aktionen aus Raycast, Alfred, Kurzbefehlen oder Shell-Skripten auslösen."
+            "value" : "Pasha-Aktionen aus Raycast, Alfred, Kurzbefehlen oder Shell-Skripten auslösen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ejecuta acciones de Capso desde Raycast, Alfred, Atajos o scripts de shell."
+            "value" : "Ejecuta acciones de Pasha desde Raycast, Alfred, Atajos o scripts de shell."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déclenchez des actions Capso depuis Raycast, Alfred, Raccourcis ou des scripts shell."
+            "value" : "Déclenchez des actions Pasha depuis Raycast, Alfred, Raccourcis ou des scripts shell."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attiva le azioni di Capso da Raycast, Alfred, Comandi Rapidi o script shell."
+            "value" : "Attiva le azioni di Pasha da Raycast, Alfred, Comandi Rapidi o script shell."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Raycast、Alfred、ショートカット、シェルスクリプトから Capso の操作を実行できます。"
+            "value" : "Raycast、Alfred、ショートカット、シェルスクリプトから Pasha の操作を実行できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Raycast, Alfred, 단축어 또는 셸 스크립트에서 Capso 동작을 실행합니다."
+            "value" : "Raycast, Alfred, 단축어 또는 셸 스크립트에서 Pasha 동작을 실행합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acione ações do Capso pelo Raycast, Alfred, Atalhos ou scripts de shell."
+            "value" : "Acione ações do Pasha pelo Raycast, Alfred, Atalhos ou scripts de shell."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запускайте действия Capso из Raycast, Alfred, Быстрых команд или скриптов оболочки."
+            "value" : "Запускайте действия Pasha из Raycast, Alfred, Быстрых команд или скриптов оболочки."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso eylemlerini Raycast, Alfred, Kestirmeler veya kabuk betiklerinden tetikleyin."
+            "value" : "Pasha eylemlerini Raycast, Alfred, Kestirmeler veya kabuk betiklerinden tetikleyin."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从 Raycast、Alfred、快捷指令或 Shell 脚本触发 Capso 操作。"
+            "value" : "从 Raycast、Alfred、快捷指令或 Shell 脚本触发 Pasha 操作。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從 Raycast、Alfred、捷徑或 Shell 腳本觸發 Capso 動作。"
+            "value" : "從 Raycast、Alfred、捷徑或 Shell 腳本觸發 Pasha 動作。"
           }
         }
       }
@@ -57130,142 +57130,142 @@
         }
       }
     },
-    "Use a bucket in **%@** that Capso can write objects into." : {
+    "Use a bucket in **%@** that Pasha can write objects into." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verwende einen Bucket in **%@**, in den Capso Objekte schreiben kann."
+            "value" : "Verwende einen Bucket in **%@**, in den Pasha Objekte schreiben kann."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa un bucket de **%@** en el que Capso pueda escribir objetos."
+            "value" : "Usa un bucket de **%@** en el que Pasha pueda escribir objetos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilisez un bucket dans **%@** dans lequel Capso peut écrire des objets."
+            "value" : "Utilisez un bucket dans **%@** dans lequel Pasha peut écrire des objets."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa un bucket in **%@** in cui Capso possa scrivere oggetti."
+            "value" : "Usa un bucket in **%@** in cui Pasha possa scrivere oggetti."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso がオブジェクトを書き込める **%@** のバケットを使用してください。"
+            "value" : "Pasha がオブジェクトを書き込める **%@** のバケットを使用してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso가 객체를 쓸 수 있는 **%@**의 버킷을 사용하세요."
+            "value" : "Pasha가 객체를 쓸 수 있는 **%@**의 버킷을 사용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use um bucket em **%@** no qual o Capso possa gravar objetos."
+            "value" : "Use um bucket em **%@** no qual o Pasha possa gravar objetos."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Используйте бакет в **%@**, в который Capso может записывать объекты."
+            "value" : "Используйте бакет в **%@**, в который Pasha может записывать объекты."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**%@** bölgesinde Capso'nun nesne yazabileceği bir kova kullanın."
+            "value" : "**%@** bölgesinde Pasha'nun nesne yazabileceği bir kova kullanın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请使用位于 **%@** 且 Capso 可写入对象的存储桶。"
+            "value" : "请使用位于 **%@** 且 Pasha 可写入对象的存储桶。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請使用位於 **%@** 且 Capso 可寫入物件的儲存貯體。"
+            "value" : "請使用位於 **%@** 且 Pasha 可寫入物件的儲存貯體。"
           }
         }
       }
     },
-    "Use a public bucket URL or connect a custom domain/CDN. Capso needs a public HTTPS prefix so it can copy a share link." : {
+    "Use a public bucket URL or connect a custom domain/CDN. Pasha needs a public HTTPS prefix so it can copy a share link." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verwende eine öffentliche Bucket-URL oder verbinde eine eigene Domain/ein CDN. Capso braucht ein öffentliches HTTPS-Präfix, um einen Freigabelink kopieren zu können."
+            "value" : "Verwende eine öffentliche Bucket-URL oder verbinde eine eigene Domain/ein CDN. Pasha braucht ein öffentliches HTTPS-Präfix, um einen Freigabelink kopieren zu können."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa una URL pública del bucket o conecta un dominio personalizado/CDN. Capso necesita un prefijo HTTPS público para poder copiar un enlace para compartir."
+            "value" : "Usa una URL pública del bucket o conecta un dominio personalizado/CDN. Pasha necesita un prefijo HTTPS público para poder copiar un enlace para compartir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilisez une URL de bucket publique ou connectez un domaine personnalisé/CDN. Capso a besoin d'un préfixe HTTPS public pour copier un lien de partage."
+            "value" : "Utilisez une URL de bucket publique ou connectez un domaine personnalisé/CDN. Pasha a besoin d'un préfixe HTTPS public pour copier un lien de partage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa un URL pubblico del bucket o collega un dominio personalizzato/CDN. Capso ha bisogno di un prefisso HTTPS pubblico per copiare un link di condivisione."
+            "value" : "Usa un URL pubblico del bucket o collega un dominio personalizzato/CDN. Pasha ha bisogno di un prefisso HTTPS pubblico per copiare un link di condivisione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "公開バケット URL を使用するか、カスタムドメイン/CDN を接続してください。共有リンクをコピーするには、Capso に公開 HTTPS プレフィックスが必要です。"
+            "value" : "公開バケット URL を使用するか、カスタムドメイン/CDN を接続してください。共有リンクをコピーするには、Pasha に公開 HTTPS プレフィックスが必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "공개 버킷 URL을 사용하거나 사용자 지정 도메인/CDN을 연결하세요. 공유 링크를 복사하려면 Capso에 공개 HTTPS 접두사가 필요합니다."
+            "value" : "공개 버킷 URL을 사용하거나 사용자 지정 도메인/CDN을 연결하세요. 공유 링크를 복사하려면 Pasha에 공개 HTTPS 접두사가 필요합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use um URL público do bucket ou conecte um domínio personalizado/CDN. O Capso precisa de um prefixo HTTPS público para copiar um link de compartilhamento."
+            "value" : "Use um URL público do bucket ou conecte um domínio personalizado/CDN. O Pasha precisa de um prefixo HTTPS público para copiar um link de compartilhamento."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Используйте публичный URL бакета или подключите собственный домен/CDN. Capso нужен публичный HTTPS-префикс, чтобы копировать ссылку."
+            "value" : "Используйте публичный URL бакета или подключите собственный домен/CDN. Pasha нужен публичный HTTPS-префикс, чтобы копировать ссылку."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Herkese açık bir kova URL'si kullanın veya özel bir alan adı/CDN bağlayın. Capso'nun paylaşım bağlantısını kopyalayabilmesi için herkese açık bir HTTPS önekine ihtiyacı var."
+            "value" : "Herkese açık bir kova URL'si kullanın veya özel bir alan adı/CDN bağlayın. Pasha'nun paylaşım bağlantısını kopyalayabilmesi için herkese açık bir HTTPS önekine ihtiyacı var."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请使用存储桶的公开 URL，或连接自定义域名/CDN。Capso 需要公开的 HTTPS 前缀才能复制分享链接。"
+            "value" : "请使用存储桶的公开 URL，或连接自定义域名/CDN。Pasha 需要公开的 HTTPS 前缀才能复制分享链接。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請使用儲存貯體的公開 URL，或連接自訂網域／CDN。Capso 需要公開的 HTTPS 前綴才能拷貝分享連結。"
+            "value" : "請使用儲存貯體的公開 URL，或連接自訂網域／CDN。Pasha 需要公開的 HTTPS 前綴才能拷貝分享連結。"
           }
         }
       }
@@ -59513,7 +59513,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capso è aggiornato!"
+            "value" : "Pasha è aggiornato!"
           }
         },
         "ja" : {

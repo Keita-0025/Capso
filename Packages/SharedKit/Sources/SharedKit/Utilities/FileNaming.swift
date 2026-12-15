@@ -53,8 +53,10 @@ public enum FileFormat: String, Sendable {
 }
 
 public enum FileNaming {
-    public static let defaultScreenshotTemplate = "Capso Screenshot{source} {timestamp}"
-    public static let defaultRecordingTemplate = "Capso Recording {timestamp}"
+    public static let defaultScreenshotTemplate = "Pasha Screenshot{source} {timestamp}"
+    public static let defaultRecordingTemplate = "Pasha Recording {timestamp}"
+    /// The template shipped before the app was renamed. Still treated as the default.
+    static let legacyScreenshotTemplate = "Capso Screenshot{source} {timestamp}"
 
     private static let maxBaseNameUTF8Length = 200
     private static let randomAlphabet = Array("0123456789abcdefghijklmnopqrstuvwxyz")
@@ -248,9 +250,9 @@ public enum FileNaming {
     private static func fallbackBaseName(for type: CaptureType) -> String {
         switch type {
         case .screenshot:
-            "Capso Screenshot"
+            "Pasha Screenshot"
         case .recording:
-            "Capso Recording"
+            "Pasha Recording"
         }
     }
 }

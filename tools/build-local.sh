@@ -36,12 +36,18 @@ codesign --verify --deep --strict "$app"
 echo "Built: $app"
 
 if [[ ${1:-} == --install ]]; then
-  osascript -e 'tell application "Capso" to quit' >/dev/null 2>&1 || true
-  for _ in {1..20}; do pgrep -x Capso >/dev/null || break; sleep 0.5; done
-  if [[ -e /Applications/Capso.app ]]; then
-    mv /Applications/Capso.app "$HOME/.Trash/Capso-$(date +%Y%m%d-%H%M%S).app"
-  fi
-  ditto "$app" /Applications/Capso.app
-  open -g /Applications/Capso.app
-  echo "Installed: /Applications/Capso.app (previous copy moved to Trash)"
+  osascript -e 'quit app id "com.awesomemacapps.capso"' >/dev/null 2>&1 || true
+  for _ in {1..20}; do pgrep -x Capso >/dev/null || pgrep -x Pasha >/dev/null || break; sleep 0.5; done
+  stamp=$(date +%Y%m%d-%H%M%S)
+  for name in Capso Pasha; do
+    if [[ -e /Applications/$name.app ]]; then
+      mv /Applications/$name.app "$HOME/.Trash/$name-$stamp.app"
+    fi
+  done
+  # The Dock label follows the bundle file name when Launch Services has no
+  # localized display name. Install as Pasha.app so the name matches the icon.
+  ditto "$app" /Applications/Pasha.app
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Pasha.app
+  open -g /Applications/Pasha.app
+  echo "Installed: /Applications/Pasha.app (previous copy moved to Trash)"
 fi
