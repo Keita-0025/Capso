@@ -50,6 +50,7 @@ struct HistoryItemView: View {
                     }
                 }
                 .clipShape(shape)
+                .contentShape(shape)
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
 
             if isHovered {
