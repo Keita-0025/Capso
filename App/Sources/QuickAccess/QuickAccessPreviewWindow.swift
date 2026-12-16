@@ -78,15 +78,6 @@ final class QuickAccessPreviewWindow: NSPanel {
         didNotifyClose = false
         installDismissMonitors()
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        guard !reduceMotion else {
-            setFrame(targetWindowFrame, display: true)
-            alphaValue = 1
-            orderFrontRegardless()
-            makeKey()
-            return
-        }
-
         let startWindowFrame: NSRect
         if let sourcePhotoRect, !sourcePhotoRect.isEmpty {
             startWindowFrame = sourcePhotoRect.insetBy(dx: -Self.glowMargin, dy: -Self.glowMargin)
@@ -134,8 +125,7 @@ final class QuickAccessPreviewWindow: NSPanel {
         ignoresMouseEvents = true
         notifyCloseIfNeeded()
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        guard isVisible, alphaValue > 0, !reduceMotion else {
+        guard isVisible, alphaValue > 0 else {
             super.close()
             return
         }
@@ -387,7 +377,6 @@ private final class QuickAccessPreviewContentView: NSView {
     }
 
     func flashBorder() {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let keyTimes: [NSNumber] = [0, 0.15, 1]
         let bloom = CAKeyframeAnimation(keyPath: "shadowRadius")
         bloom.values = [10, 22, 10]

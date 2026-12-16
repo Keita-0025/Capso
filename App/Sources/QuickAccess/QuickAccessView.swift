@@ -34,17 +34,13 @@ struct QuickAccessView: View {
     private static let thumbnailSize = CGSize(width: 268, height: 142)
     private static let thumbnailCornerRadius: CGFloat = 12
 
-    private var reduceMotion: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    }
-
     var body: some View {
         thumbnailFrame
             .padding(.horizontal, 10)
             .padding(.vertical, 12)
             .background(hiddenEscapeButton)
             .offset(y: isRevealed ? -2 : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: isRevealed)
+            .animation(.easeOut(duration: 0.26), value: isRevealed)
             .onHover { hovering in
                 isHovering = hovering
                 onHoverChanged(hovering)
