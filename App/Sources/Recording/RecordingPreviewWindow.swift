@@ -244,8 +244,7 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
     }
 
     private func animateTrayHoverTransform(hovered: Bool) {
-        guard let layer = contentView?.layer,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard let layer = contentView?.layer else { return }
         let bounds = layer.bounds
         let target: CATransform3D
         if hovered {
@@ -308,22 +307,18 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
         let endFrame = dismissalEndFrame(for: position)
         let runCloseAnimation: @MainActor () -> Void = { [weak self] in
             guard let self, self.closeAnimationID == animationID else { return }
-            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             let dismissEffectEnabled = self.settings.quickAccessDismissEffectEnabled
             let profile = QuickAccessLightSmoke.Profile.forDismissedCount(batchCount)
             let duration: TimeInterval
             let timing: CAMediaTimingFunction
-            if reduceMotion {
-                duration = 0.18
-                timing = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.2, 1)
-            } else if dismissEffectEnabled {
+            if dismissEffectEnabled {
                 duration = profile.cardDuration
                 timing = CAMediaTimingFunction(controlPoints: 0.36, 0, 0.72, 1)
             } else {
                 duration = 0.24
                 timing = CAMediaTimingFunction(controlPoints: 0.36, 0, 0.72, 1)
             }
-            if !reduceMotion && dismissEffectEnabled && emitOwnSmoke {
+            if dismissEffectEnabled && emitOwnSmoke {
                 let smokeFrame = self.stackFrame.isEmpty ? currentFrame : self.stackFrame
                 QuickAccessLightSmoke.show(
                     cards: [.init(rect: CaptureCardStack.photoRect(of: smokeFrame), delay: 0)],
@@ -334,10 +329,8 @@ final class RecordingPreviewWindow: NSPanel, StackedCaptureCard {
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = duration
                 ctx.timingFunction = timing
-                if !reduceMotion {
-                    self.animateDismissalContent(for: position, duration: duration, timing: timing)
-                    self.animator().setFrame(endFrame, display: false)
-                }
+                self.animateDismissalContent(for: position, duration: duration, timing: timing)
+                self.animator().setFrame(endFrame, display: false)
                 self.animator().alphaValue = 0
             }, completionHandler: { [weak self] in
                 guard let self, self.closeAnimationID == animationID else { return }

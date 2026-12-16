@@ -63,6 +63,8 @@ final class CardTray {
     private(set) var isHovering = false
     var isLightningActiveForTesting: Bool { crackleTimer != nil }
     var isSmokeActiveForTesting: Bool { smokeLayer?.isActiveForTesting ?? false }
+    var isSmokeAnimatingForTesting: Bool { smokeLayer?.isDisplayLinkActiveForTesting ?? false }
+    var smokeLayerFrameForTesting: CGRect? { smokeLayer?.metalLayer.frame }
     /// Real-time Metal shisha-smoke veil drawn strictly behind the glowing frame.
     private var smokeLayer: CardTraySmokeLayer?
     /// The lightning on the frame's line while locked: two jagged white
@@ -511,8 +513,7 @@ final class CardTray {
     }
 
     private func startHoverOrbiter() {
-        guard !rect.isEmpty,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard !rect.isEmpty else { return }
         updateHoverOrbiterPath()
 
         let lapDuration: CFTimeInterval = 2.2
@@ -654,8 +655,7 @@ final class CardTray {
     }
 
     private func animateCollapseForDrag(targetRect: CGRect?) {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              !rect.isEmpty,
+        guard !rect.isEmpty,
               let target = targetRect, !target.isEmpty else {
             window.alphaValue = 0
             return

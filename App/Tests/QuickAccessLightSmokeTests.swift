@@ -43,9 +43,6 @@ final class QuickAccessLightSmokeTests: XCTestCase {
     }
 
     func testSingleCardCloseTriggersSubtleLightSmoke() throws {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            throw XCTSkip("Reduce Motion is enabled")
-        }
         QuickAccessLightSmoke.resetTestingState()
         let (window, suiteName) = try makeCardWindow()
         defer {
@@ -78,9 +75,6 @@ final class QuickAccessLightSmokeTests: XCTestCase {
     }
 
     func testBatchDismissAllTriggersGrandCountScaledLightSmoke() throws {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            throw XCTSkip("Reduce Motion is enabled")
-        }
         QuickAccessLightSmoke.resetTestingState()
         let suiteName = "QuickAccessLightSmokeTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -115,9 +109,6 @@ final class QuickAccessLightSmokeTests: XCTestCase {
     }
 
     func testTwoCardBatchDismissTriggersMediumLightSmoke() throws {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            throw XCTSkip("Reduce Motion is enabled")
-        }
         QuickAccessLightSmoke.resetTestingState()
         let suiteName = "QuickAccessLightSmokeTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

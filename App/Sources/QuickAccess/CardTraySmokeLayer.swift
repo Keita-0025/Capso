@@ -93,6 +93,9 @@ final class CardTraySmokeLayer {
     private let screenOrigin: CGPoint
     private let renderScale: CGFloat
     private let frameProvider: () -> CGRect?
+    /// Prevents `nextDrawable()` from stalling the main run loop when GPU work
+    /// for the previous frame is still in flight (for example on tall multi-card stacks).
+    private let inFlightSemaphore = DispatchSemaphore(value: 1)
 
     private var displayLink: CADisplayLink?
     private var startTime: CFTimeInterval = CACurrentMediaTime()
@@ -107,6 +110,7 @@ final class CardTraySmokeLayer {
     private var palette: CaptureGlowPalette = .currentScreenshot
 
     var isActiveForTesting: Bool { isRunning }
+    var isDisplayLinkActiveForTesting: Bool { displayLink != nil }
 
     init?(screen: NSScreen, frameProvider: @escaping () -> CGRect?) {
         guard let pipeline = Self.sharedPipeline else { return nil }
@@ -125,14 +129,14 @@ final class CardTraySmokeLayer {
         layer.backgroundColor = NSColor.clear.cgColor
         layer.contentsScale = renderScale
         layer.presentsWithTransaction = false
-        layer.maximumDrawableCount = 2
+        layer.maximumDrawableCount = 3
         layer.allowsNextDrawableTimeout = true
         self.metalLayer = layer
     }
 
     func updatePalette(_ palette: CaptureGlowPalette) {
         self.palette = palette
-        if isRunning && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if isRunning {
             renderSingleFrame()
         }
     }
@@ -157,13 +161,6 @@ final class CardTraySmokeLayer {
         let now = CACurrentMediaTime()
         lastFrameTime = now
         if startTime == 0 { startTime = now }
-
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            // Render a single calm ambient smoke frame with no continuous motion.
-            elapsedTime = 1.6
-            renderSingleFrame()
-            return
-        }
 
         let proxy = DisplayLinkProxy(owner: self)
         let link = screen.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:)))
@@ -194,12 +191,6 @@ final class CardTraySmokeLayer {
 
     private func renderTick(timestamp: CFTimeInterval) {
         guard isRunning else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            displayLink?.invalidate()
-            displayLink = nil
-            renderSingleFrame()
-            return
-        }
         let now = CACurrentMediaTime()
         let dt = min(max(now - lastFrameTime, 0), 0.1)
         lastFrameTime = now
@@ -212,6 +203,14 @@ final class CardTraySmokeLayer {
 
     private func renderSingleFrame() {
         guard let localRect = frameProvider(), !localRect.isEmpty else { return }
+        guard inFlightSemaphore.wait(timeout: .now()) == .success else { return }
+        var committed = false
+        let semaphore = inFlightSemaphore
+        defer {
+            if !committed {
+                semaphore.signal()
+            }
+        }
 
         let targetFrame = localRect.insetBy(dx: -Self.bleedMargin, dy: -Self.bleedMargin).integral
         let drawableWidth = max(1, Int((targetFrame.width * renderScale).rounded()))
@@ -277,8 +276,12 @@ final class CardTraySmokeLayer {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
         encoder.endEncoding()
 
+        commandBuffer.addCompletedHandler { _ in
+            semaphore.signal()
+        }
         commandBuffer.present(drawable)
         commandBuffer.commit()
+        committed = true
     }
 
     private func resolvedColors(for palette: CaptureGlowPalette) -> (core: SIMD3<Float>, glow: SIMD3<Float>) {

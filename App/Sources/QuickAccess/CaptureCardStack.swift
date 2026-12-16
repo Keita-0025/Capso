@@ -423,8 +423,7 @@ final class CaptureCardStack {
             uniquingKeysWith: { first, _ in first }
         ).values)
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let step: TimeInterval = reduceMotion ? 0 : Self.cascadeDismissStep
+        let step: TimeInterval = Self.cascadeDismissStep
         let cascadeSpan = step * Double(max(0, targets.count - 1))
 
         // Emit one count-scaled Light Smoke overlay per screen so 1 / 2 / 3+ card
@@ -443,10 +442,8 @@ final class CaptureCardStack {
                     QuickAccessLightSmoke.CardBurst(rect: photo, delay: delay)
                 )
             }
-            if !reduceMotion {
-                for bursts in smokeBurstsByScreen.values where !bursts.isEmpty {
-                    QuickAccessLightSmoke.show(cards: bursts, dismissedCount: bursts.count, settings: effectSettings)
-                }
+            for bursts in smokeBurstsByScreen.values where !bursts.isEmpty {
+                QuickAccessLightSmoke.show(cards: bursts, dismissedCount: bursts.count, settings: effectSettings)
             }
         }
 

@@ -648,6 +648,52 @@ final class QuickAccessWindowPresentationTests: XCTestCase {
         settleRunLoop(for: 0.05)
         XCTAssertFalse(tray.isSmokeActiveForTesting)
     }
+
+    func testTraySmokeAnimatesAndExpandsToSurroundMultiCardStack() throws {
+        guard MTLCreateSystemDefaultDevice() != nil else {
+            throw XCTSkip("Metal device unavailable in this environment")
+        }
+        let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.quickAccessAutoClose = false
+        let coordinator = CaptureCoordinator(settings: settings)
+        defer {
+            coordinator.closeAllQuickAccess()
+            settleRunLoop(for: 0.4)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let result = CaptureResult(
+            image: try makeImage(),
+            mode: .area,
+            captureRect: CGRect(x: 100, y: 100, width: 640, height: 480)
+        )
+
+        let first = coordinator.showQuickAccess(for: result, entryID: UUID())
+        settleRunLoop(for: 0.65)
+        let tray = try XCTUnwrap(CaptureCardStack.shared.tray(on: first.targetScreen))
+        XCTAssertTrue(tray.isSmokeActiveForTesting)
+        XCTAssertTrue(tray.isSmokeAnimatingForTesting)
+        let singleCardSmokeFrame = try XCTUnwrap(tray.smokeLayerFrameForTesting)
+
+        _ = coordinator.showQuickAccess(for: result, entryID: UUID())
+        _ = coordinator.showQuickAccess(for: result, entryID: UUID())
+        settleRunLoop(for: 0.75)
+
+        XCTAssertTrue(tray.isSmokeAnimatingForTesting)
+        let multiCardSmokeFrame = try XCTUnwrap(tray.smokeLayerFrameForTesting)
+        let localTrayRect = tray.rect.offsetBy(dx: -tray.screenFrame.minX, dy: -tray.screenFrame.minY)
+        let expectedFrame = localTrayRect
+            .insetBy(dx: -CardTraySmokeLayer.bleedMargin, dy: -CardTraySmokeLayer.bleedMargin)
+            .integral
+
+        XCTAssertGreaterThan(multiCardSmokeFrame.height, singleCardSmokeFrame.height + 100)
+        XCTAssertEqual(multiCardSmokeFrame.minX, expectedFrame.minX, accuracy: 2)
+        XCTAssertEqual(multiCardSmokeFrame.minY, expectedFrame.minY, accuracy: 2)
+        XCTAssertEqual(multiCardSmokeFrame.width, expectedFrame.width, accuracy: 2)
+        XCTAssertEqual(multiCardSmokeFrame.height, expectedFrame.height, accuracy: 2)
+    }
     func testLockedPileClosesDroppedCardsOneByOneWhilePausingAutoCloseForRemainingCards() async throws {
         CaptureCardStack.shared.dismissAll()
         let suiteName = "QuickAccessWindowPresentationTests.\(UUID().uuidString)"

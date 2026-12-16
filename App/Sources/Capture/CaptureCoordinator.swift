@@ -736,9 +736,8 @@ final class CaptureCoordinator {
         quickAccessPreviewWindow?.dismiss()
         let windows = quickAccessWindows
         quickAccessWindows = []
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let dismissEffectEnabled = settings.quickAccessDismissEffectEnabled
-        let step: TimeInterval = reduceMotion ? 0 : CaptureCardStack.cascadeDismissStep
+        let step: TimeInterval = CaptureCardStack.cascadeDismissStep
         let ordered = Array(windows.reversed().enumerated())
         var smokeBurstsByScreen: [CGDirectDisplayID: [QuickAccessLightSmoke.CardBurst]] = [:]
         if dismissEffectEnabled {
@@ -751,10 +750,8 @@ final class CaptureCoordinator {
                     )
                 )
             }
-            if !reduceMotion {
-                for bursts in smokeBurstsByScreen.values where !bursts.isEmpty {
-                    QuickAccessLightSmoke.show(cards: bursts, dismissedCount: bursts.count, settings: settings)
-                }
+            for bursts in smokeBurstsByScreen.values where !bursts.isEmpty {
+                QuickAccessLightSmoke.show(cards: bursts, dismissedCount: bursts.count, settings: settings)
             }
         }
         for (offset, window) in ordered {

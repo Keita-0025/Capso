@@ -181,6 +181,7 @@ enum QuickAccessLightSmoke {
         private let totalDuration: CFTimeInterval
         private var isFinished = false
         private let onFinish: () -> Void
+        private let inFlightSemaphore = DispatchSemaphore(value: 1)
 
         @MainActor
         private final class DisplayLinkProxy: NSObject {
@@ -232,7 +233,7 @@ enum QuickAccessLightSmoke {
                 layer.backgroundColor = NSColor.clear.cgColor
                 layer.contentsScale = renderScale
                 layer.presentsWithTransaction = false
-                layer.maximumDrawableCount = 2
+                layer.maximumDrawableCount = 3
                 layer.allowsNextDrawableTimeout = true
                 layer.frame = CGRect(origin: .zero, size: frameSize)
                 layer.drawableSize = CGSize(
@@ -300,8 +301,18 @@ enum QuickAccessLightSmoke {
 
         private func renderFrame(age: CFTimeInterval) {
             guard let pipeline,
-                  let metalLayer,
-                  let drawable = metalLayer.nextDrawable(),
+                  let metalLayer else {
+                return
+            }
+            guard inFlightSemaphore.wait(timeout: .now()) == .success else { return }
+            var committed = false
+            let semaphore = inFlightSemaphore
+            defer {
+                if !committed {
+                    semaphore.signal()
+                }
+            }
+            guard let drawable = metalLayer.nextDrawable(),
                   let commandBuffer = pipeline.commandQueue.makeCommandBuffer() else {
                 return
             }
@@ -341,8 +352,12 @@ enum QuickAccessLightSmoke {
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
             encoder.endEncoding()
 
+            commandBuffer.addCompletedHandler { _ in
+                semaphore.signal()
+            }
             commandBuffer.present(drawable)
             commandBuffer.commit()
+            committed = true
         }
 
         private static func resolvedColors(for palette: CaptureGlowPalette) -> (core: SIMD3<Float>, glow: SIMD3<Float>) {
@@ -501,8 +516,7 @@ enum QuickAccessLightSmoke {
         theme: CaptureGlowTheme? = nil,
         settings: AppSettings = AppSettings()
     ) {
-        guard settings.quickAccessDismissEffectEnabled,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard settings.quickAccessDismissEffectEnabled else { return }
         let validCards = cards.filter { $0.rect.width >= 4 && $0.rect.height >= 4 }
         guard let first = validCards.first else { return }
 
